@@ -1,2 +1,2 @@
 # Lesson Library candidate
-Local storage adapter, schema validation, CRUD, duplication and filtering implemented. Seven regression cases authored and included in existing application gate step; execution NOT RUN. Single-browser storage is not backup or synchronization; concurrent tab writes not protected. UI and full build pending. No promotion.
+Node 22.16.0, recovered alpha.11 with updated LDC and library files; library source, tests and adapter Git blob hashes matched branch. Combined direct Node regression execution: 43 tests, 43 pass, 0 fail, 0 skipped; global TypeScript via NODE_PATH. Seven persistence cases passed using simulated storage. No browser storage acceptance or full build. Concurrent tab writes, backup and UI pending. No promotion.
