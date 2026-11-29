@@ -44,5 +44,22 @@ export function createLessonLibrary(storage: StorageAdapter, id = () => crypto.r
     write(previous ? records.map(r => r.id === record.id ? record : r) : [...records,record]);
     return record;
   }
-  return {list,save,remove(lessonId:string) {const records=list();if(!records.some(r=>r.id===lessonId)) throw new Error("Lesson not found.");write(records.filter(r=>r.id!==lessonId));},duplicate(lessonId:string) {const record=list().find(r=>r.id===lessonId);if(!record) throw new Error("Lesson not found.");return save(record);},search(query:string, filters:Partial<Pick<SavedLesson,"gradeLevel"|"subject"|"format">>={}) {const q=query.trim().toLowerCase();return list().filter(r=>r.topic.toLowerCase().includes(q)&&(!filters.gradeLevel||r.gradeLevel===filters.gradeLevel)&&(!filters.subject||r.subject===filters.subject)&&(!filters.format||r.format===filters.format));}};
+  function exportBackup(): string {
+    return JSON.stringify({schemaVersion:1,lessons:list()},null,2);
+  }
+  function importBackup(raw:string): number {
+    if(raw.length>10_000_000) throw new Error("Backup exceeds size limit.");
+    const data: unknown = JSON.parse(raw);
+    if(!data || typeof data!=="object") throw new Error("Invalid backup.");
+    const backup=data as Record<string,unknown>;
+    if(backup.schemaVersion!==1 || !Array.isArray(backup.lessons) || !backup.lessons.every(validRecord)) throw new Error("Invalid backup.");
+    const incoming=backup.lessons as SavedLesson[];
+    if(new Set(incoming.map(r=>r.id)).size!==incoming.length) throw new Error("Duplicate backup identity.");
+    const existing=list();
+    const ids=new Set(existing.map(r=>r.id));
+    const additions=incoming.filter(r=>!ids.has(r.id));
+    if(additions.length) write([...existing,...additions]);
+    return additions.length;
+  }
+  return {list,save,exportBackup,importBackup,remove(lessonId:string) {const records=list();if(!records.some(r=>r.id===lessonId)) throw new Error("Lesson not found.");write(records.filter(r=>r.id!==lessonId));},duplicate(lessonId:string) {const record=list().find(r=>r.id===lessonId);if(!record) throw new Error("Lesson not found.");return save(record);},search(query:string, filters:Partial<Pick<SavedLesson,"gradeLevel"|"subject"|"format">>={}) {const q=query.trim().toLowerCase();return list().filter(r=>r.topic.toLowerCase().includes(q)&&(!filters.gradeLevel||r.gradeLevel===filters.gradeLevel)&&(!filters.subject||r.subject===filters.subject)&&(!filters.format||r.format===filters.format));}};
 }
