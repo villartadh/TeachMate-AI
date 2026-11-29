@@ -1,2 +1,2 @@
-# Library backup candidate
-Versioned JSON export and merge-only import; existing IDs never overwritten, malformed or duplicate records rejected before write, 10 million character input limit. Three regression tests authored, NOT RUN. File picker/download UI pending. No encryption, sync or promotion.
+# Library backup regression evidence
+Node 22.16.0, recovered alpha.11 plus updated regression sources, global TypeScript via NODE_PATH. Backup domain and test Git blobs matched branch. Direct Node test execution: 46 tests, 46 pass, 0 fail, 0 skipped. Backup round trip, collision preservation and malformed backup tests passed in simulated storage. Browser UI, clean install and production build NOT RUN. No encryption, synchronization or promotion.
