@@ -1,2 +1,2 @@
 # Lesson Library candidate
-Local browser storage adapter, schema validation, CRUD, duplication and filtering. Existing invalid storage is not overwritten. Single-browser local storage is not a backup or cross-device synchronization mechanism; concurrent tab writes are not yet protected. UI integration, automated tests and full build pending. No promotion.
+Local storage adapter, schema validation, CRUD, duplication and filtering implemented. Seven regression cases authored and included in existing application gate step; execution NOT RUN. Single-browser storage is not backup or synchronization; concurrent tab writes not protected. UI and full build pending. No promotion.
