@@ -10,6 +10,27 @@ export default function LessonLibraryPage() {
   const [subject,setSubject]=useState("");
   const [format,setFormat]=useState("");
   const [message,setMessage]=useState("");
+  function downloadBackup() {
+    try {
+      const raw=createLessonLibrary(window.localStorage).exportBackup();
+      const url=URL.createObjectURL(new Blob([raw],{type:"application/json"}));
+      const link=document.createElement("a");
+      link.href=url;
+      link.download="teachmate-lessons-"+new Date().toISOString().slice(0,10)+".json";
+      try {document.body.appendChild(link);link.click();setMessage("Backup download requested. Keep the file somewhere safe.");}
+      finally {link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    } catch {setMessage("Unable to export backup.");}
+  }
+  async function restoreBackup(file:File) {
+    try {
+      if(file.size>10_000_000) throw new Error("File too large");
+      const raw=await file.text();
+      if(!window.confirm("Import missing lessons? Existing lessons will not be overwritten."))return;
+      const count=createLessonLibrary(window.localStorage).importBackup(raw);
+      refresh();
+      setMessage(count+" lesson(s) imported. Existing lessons preserved.");
+    } catch {setMessage("Unable to import backup. Check the file and available browser storage.");}
+  }
   function refresh() {
     try {setRecords(createLessonLibrary(window.localStorage).list());setLoaded(true);setMessage("");}
     catch {setMessage("Unable to read saved lessons. Existing storage was not changed.");}
@@ -25,6 +46,14 @@ export default function LessonLibraryPage() {
     <h1 className="mt-4 text-3xl font-bold">Lesson Library</h1>
     <p className="mt-2">Lessons are stored in this browser only. Clearing browser data may remove them.</p>
     <button type="button" onClick={refresh} className="my-4 rounded-lg bg-blue-700 px-4 py-2 text-white">{loaded?"Refresh lessons":"Load saved lessons"}</button>
+    <section className="my-4 rounded-xl bg-white p-4">
+      <h2 className="font-semibold">Backup and recovery</h2>
+      <p className="text-sm">Backups contain lesson content in readable JSON. Keep them private. Import adds missing lessons only.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={downloadBackup} className="rounded-lg bg-blue-700 px-4 py-2 text-white">Download backup</button>
+        <label className="block">Import backup<input type="file" accept=".json,application/json" className="block max-w-full" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void restoreBackup(file);}}/></label>
+      </div>
+    </section>
     {message&&<p role="alert">{message}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label>Search topic<input className="block w-full rounded border bg-white p-2" value={query} onChange={e=>setQuery(e.target.value)}/></label>
