@@ -64,6 +64,27 @@ export default function LessonPlanner() {
     }
   }
 
+  function reopenLesson() {
+    const id = new URLSearchParams(window.location.search).get("lesson");
+    if (!id) return;
+    try {
+      const saved = createLessonLibrary(window.localStorage).list().find(r => r.id === id);
+      if (!saved) throw new Error("Missing lesson");
+      setGradeLevel(saved.gradeLevel);
+      setSubject(saved.subject);
+      setTopic(saved.topic);
+      setFormat(saved.format);
+      setCompetency(saved.plan.learningCompetency);
+      setGeneratedInput({gradeLevel:saved.gradeLevel,subject:saved.subject,topic:saved.topic,format:saved.format});
+      setLessonPlan(saved.plan);
+      setSavedId(saved.id);
+      setEditedLessonPlan(null);
+      setIsEditing(false);
+      setSubmitted(true);
+      setSaveMessage("Saved lesson opened.");
+    } catch { setSaveMessage("Unable to open saved lesson."); }
+  }
+
   function saveToLibrary() {
     if (!lessonPlan || !generatedInput || isEditing) return;
     try {
@@ -116,6 +137,8 @@ export default function LessonPlanner() {
           Create an AI-powered lesson plan.
         </p>
 
+        <div className="mt-4 flex gap-4"><a href="/lesson-library" className="text-blue-700 underline">Lesson Library</a><button type="button" disabled={isGenerating || isEditing} onClick={reopenLesson} className="text-blue-700 underline">Open selected saved lesson</button></div>
+        {!submitted && saveMessage && <p role="status">{saveMessage}</p>}
         <form
           onSubmit={handleSubmit}
           className="mt-8 rounded-xl bg-white p-6 shadow"
