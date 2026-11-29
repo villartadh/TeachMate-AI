@@ -1,5 +1,6 @@
 # Queue
 1. Recover npm registry or authorized dependency cache; clean install, typecheck, lint, build.
-2. Recover Explore Camotes LDC source; align adapter contracts; support ZIP (native Node prototype and gate regression integration complete; automatic session export implemented), graphical diagnostic monitor (CLI prototype complete) and live structured logs (retrospective JSONL prototype complete).
-3. Browser mock-provider workflows, responsive acceptance, security and persistence tests; separate live provider and Windows acceptance.
-4. Lesson Library, exports and teacher toolkit after foundation gates.
+2. Implement Lesson Library domain and persistence tests independently while dependency recovery remains blocked; no release before full verification.
+3. Recover Explore Camotes LDC reference; live structured diagnostics and browser acceptance. Static graphical monitor, preflight and support ZIP integrated; combined gate 36/36 Node tests passed.
+4. Browser mock-provider workflows, responsive acceptance, security and persistence tests; separate live provider and Windows acceptance.
+5. Document exports and teacher toolkit.
