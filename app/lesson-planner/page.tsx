@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createLessonLibrary, type LessonInput } from "@/lib/lesson-library";
 import type { LessonPlan } from "@/types/lesson-plan";
 
 export default function LessonPlanner() {
@@ -10,6 +11,9 @@ export default function LessonPlanner() {
   const [competency, setCompetency] = useState("");
   const [format, setFormat] = useState("");
 
+  const [savedId, setSavedId] = useState<string>();
+  const [saveMessage, setSaveMessage] = useState("");
+  const [generatedInput, setGeneratedInput] = useState<Omit<LessonInput, "plan"> | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -24,6 +28,10 @@ export default function LessonPlanner() {
     event.preventDefault();
     if (isGenerating) return;
 
+    setSavedId(undefined);
+    setSaveMessage("");
+    setGeneratedInput(null);
+    const metadata = { gradeLevel, subject, topic, format };
     setSubmitted(false);
     setLessonPlan(null);
     setEditedLessonPlan(null);
@@ -46,12 +54,24 @@ export default function LessonPlanner() {
         throw new Error(result.error || "Failed to generate lesson plan.");
       }
 
+      setGeneratedInput(metadata);
       setLessonPlan(result.lessonPlan);
       setSubmitted(true);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Failed to generate lesson plan.");
     } finally {
       setIsGenerating(false);
+    }
+  }
+
+  function saveToLibrary() {
+    if (!lessonPlan || !generatedInput || isEditing) return;
+    try {
+      const saved = createLessonLibrary(window.localStorage).save({ ...generatedInput, plan: lessonPlan }, savedId);
+      setSavedId(saved.id);
+      setSaveMessage("Lesson saved to this browser.");
+    } catch {
+      setSaveMessage("Unable to save lesson. Your current lesson is still open.");
     }
   }
 
@@ -212,7 +232,8 @@ export default function LessonPlanner() {
             <h2 className="text-3xl font-bold text-gray-900">
               Generated Lesson Plan
             </h2>
-            <div className="mt-4 flex gap-3">
+            <div className="mt-4 flex flex-wrap gap-3">
+              {!isEditing && <button type="button" onClick={saveToLibrary} className="rounded-lg bg-green-700 px-4 py-2 text-white">{savedId ? "Update saved lesson" : "Save to Lesson Library"}</button>}
 
               {!isEditing && (
                 <button
@@ -246,6 +267,7 @@ export default function LessonPlanner() {
 
             </div>
 
+            {saveMessage && <p role="status" className="mt-3 text-sm">{saveMessage}</p>}
             <p className="mt-2 text-gray-500">
               AI-generated lesson plan based on your selected information.
             </p>
@@ -261,19 +283,19 @@ export default function LessonPlanner() {
               <div className="mt-3 rounded-lg bg-gray-50 p-4 text-gray-700">
 
                 <p>
-                  <strong>Grade Level:</strong> {gradeLevel}
+                  <strong>Grade Level:</strong> {generatedInput?.gradeLevel}
                 </p>
 
                 <p className="mt-2">
-                  <strong>Subject:</strong> {subject}
+                  <strong>Subject:</strong> {generatedInput?.subject}
                 </p>
 
                 <p className="mt-2">
-                  <strong>Topic:</strong> {topic}
+                  <strong>Topic:</strong> {generatedInput?.topic}
                 </p>
 
                 <p className="mt-2">
-                  <strong>Format:</strong> {format}
+                  <strong>Format:</strong> {generatedInput?.format}
                 </p>
 
               </div>
