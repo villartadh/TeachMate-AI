@@ -1,2 +1,2 @@
-# TeachMate AI — assessment generation service
-USDM v1.0. Hosted run https://github.com/villartadh/TeachMate-AI/actions/runs/46338905970 succeeded at 19c622809166b31e332a1df40d1f15211f4aeecf. Added provider-independent assessment generation service and four mock-provider tests. Next wire server route and UI after reviewing installed Next documentation. New candidate CI pending; no paid calls or promotion.
+# Assessment HTTP handler
+Hosted run 46339062993 passed at 75f3888e75522aab0ddc5927d2f57fd4d7f743d5. Added framework-independent HTTP handler and five tests; capture installed Next route guide in CI to comply with AGENTS.md. New CI pending. Main unchanged; no live provider calls or promotion.
