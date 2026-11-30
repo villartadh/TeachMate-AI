@@ -79,5 +79,7 @@ const assert=require('node:assert/strict');
  const rv=page.waitForEvent('download');await page.getByRole('button',{name:'Download reviewer Word'}).click();assert.ok(fs.readFileSync(await (await rv).path()).includes(Buffer.from('Ngalan ng tao, bagay o lugar.')));
  await page.getByRole('textbox',{name:'Explanation',exact:true}).fill('');assert.equal(await page.getByRole('button',{name:'Download reviewer Word'}).isEnabled(),false);
  console.log('PASS reviewer editing, review and Word export');
+ for(const route of ['/assessment','/worksheet','/reviewer']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
+ console.log('PASS shared teacher form responsive checks');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
