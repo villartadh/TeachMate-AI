@@ -1,2 +1,2 @@
-# Assessment editor syntax repair
-Run 46340102834 failed JSX parsing at line 53; 66 Node and four Python tests passed; browser skipped. Corrected misplaced conditional closing brace after nested choices list, preserving editor and browser gate. New CI pending. Last verified bee9901bb47dfbafe6fb189130cae36a2cf14084; main unchanged.
+# Browser runner compatibility repair
+Run 46340294356 at 3153db4182d04f9ba834610b4fd63a0ca5eb38c4 passed 70 regression tests, types, lint, build and HTTP. Browser installation failed because pinned Playwright does not support ubuntu26.04-x64. Pin hosted runner to ubuntu-24.04; retain all tests and browser dependency. New CI pending. Last full prior gate bee9901; main unchanged. Next verify browser workflow, then assessment Word exports and expanded browser coverage.
