@@ -1,7 +1,11 @@
+import {boundedGenerationRequest} from "@/lib/request-limit";
 import OpenAI from "openai";
 import { parseLessonPlanJson } from "@/lib/lesson-plan";
 
 export async function POST(request: Request) {
+ const bounded=await boundedGenerationRequest(request);
+ if(bounded instanceof Response)return bounded;
+ request=bounded;
   try {
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {

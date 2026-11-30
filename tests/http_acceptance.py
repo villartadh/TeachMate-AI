@@ -78,3 +78,15 @@ for module in ["lesson", "assessment", "worksheet", "reviewer"]:
         else:
             raise AssertionError("Invalid payload accepted: " + module)
     print("PASS malformed and oversized fields", module)
+
+for module in ["lesson","assessment","worksheet","reviewer"]:
+    for data in [b"x"*65537, iter([b"x"*32768,b"x"*32769])]:
+        request = urllib.request.Request(BASE + "/api/generate-" + module, data=data, headers={"Content-Type":"application/json"}, method="POST")
+        try:
+            urllib.request.urlopen(request, timeout=10)
+        except urllib.error.HTTPError as error:
+            assert error.code == 413, (module,error.code)
+            assert json.loads(error.read()).get("success") is False
+        else:
+            raise AssertionError("Oversized request accepted: " + module)
+    print("PASS bounded request body", module)

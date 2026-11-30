@@ -1,7 +1,11 @@
+import {boundedGenerationRequest} from "@/lib/request-limit";
 import OpenAI from "openai";
 import { handleAssessmentRequest } from "@/lib/assessment-handler";
 
 export async function POST(request: Request) {
+ const bounded=await boundedGenerationRequest(request);
+ if(bounded instanceof Response)return bounded;
+ request=bounded;
  const apiKey=process.env.OPENAI_API_KEY?.trim();
  return handleAssessmentRequest(request,apiKey ? async prompt=>{
   const client=new OpenAI({apiKey});

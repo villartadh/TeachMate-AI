@@ -1,2 +1,2 @@
-# API hardening checkpoint
-Run 46350349403 at 0d7ee97 passed corrective accessibility and independent browser DOCX acceptance. Lesson input field limits aligned with teacher tools; teacher data serialized as JSON in lesson prompt; eight production HTTP rejection cases added. New CI pending. Main unchanged. Body size, rate limits and deployment access controls remain open.
+# Request size hardening
+Run 46356578179 at 737dacb passed. Added shared 64 KiB streaming request guard to all four generation routes; checks declared and actual bytes, returns 413, preserves normal parsing. Eight HTTP cases cover fixed-length and chunked oversized bodies. CI pending. Main unchanged. Deployment access and rate limits remain open.
