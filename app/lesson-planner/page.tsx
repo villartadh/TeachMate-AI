@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { createLessonLibrary, type LessonInput } from "@/lib/lesson-library";
 import { createBlankLesson, validateLessonEdits, normalizeLessonEdits, lessonSections,
   LESSON_GRADES, LESSON_SUBJECTS, LESSON_FORMATS, LESSON_CONTEXT_LIMIT, LESSON_SECTION_LIMIT,
@@ -186,7 +187,7 @@ export default function LessonPlanner() {
   return (
     <main className="min-h-screen bg-gray-100 p-4 text-gray-900 sm:p-8">
       <div className="mx-auto max-w-3xl">
-        <a href="/" onClick={e=>{if((dirty || isEditing) && !window.confirm("Leave this lesson? Unsaved changes will be lost."))e.preventDefault();}} className="mb-4 inline-flex min-h-11 items-center text-blue-700 underline">Dashboard</a>
+        <Link href="/" prefetch={false} onClick={e=>{if((dirty || isEditing) && !window.confirm("Leave this lesson? Unsaved changes will be lost."))e.preventDefault();}} className="mb-4 inline-flex min-h-11 items-center text-blue-700 underline">Dashboard</Link>
         <h1 className="text-3xl font-bold">Lesson Planner</h1>
         <p className="mt-2 text-gray-600">Write a lesson manually without an AI key, or generate an AI-assisted draft.</p>
         <div className="mt-4 flex flex-wrap gap-4">
