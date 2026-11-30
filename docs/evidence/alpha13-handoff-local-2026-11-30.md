@@ -27,3 +27,22 @@ independently in the previous runtime checkpoint.
 Hosted standalone handoff publication pending. No changes to runtime source,
 paid calls, public deployment or promotion; manual acceptance gates remain
 separate. Hourly development schedule unchanged.
+
+## Hosted publication confirmed
+
+Handoff workflow commit a9a85e2afa8122b3dc0692f55d3ab13da4bc8f4e,
+tree 83321cf79d159781d96e1afd3af15acbf0a567a5.
+Run 46428568851, job 141881870604: all nine steps PASS, including ten contract
+tests, exact prior runtime provenance, and repeatable source and handoff builds.
+Only the standalone handoff workflow ran for this documentation/tooling change.
+
+| Artifact | ID | GitHub outer ZIP SHA-256 |
+|---|---:|---|
+| Source | 15382976914 | c280fb636679511b138e0116565fcae1c639cbfda90c054257374f8342053ef5 |
+| Handoff | 15382922120 | 475c07c146fb3c82a979fc9b058d744f4fcbf1baec3efe82386eddacaec41344 |
+
+Both actual hosted artifact downloads independently validated: outer digests,
+inner SHA-256 sidecars, exact Git inventory and all handoff hashes PASS.
+Both inner archive bytes and sidecars match the independent local builds.
+Artifacts available subject to repository access and retention until
+2026-12-14. No change to canonical runtime 741cb69 or protected main.

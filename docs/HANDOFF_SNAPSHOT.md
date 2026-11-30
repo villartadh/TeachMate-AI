@@ -90,4 +90,4 @@ Real Chromium rubric and alpha.11 -> alpha.13 recovery passed. See
 [exact-source evidence](evidence/alpha13-hosted-2026-11-30.md). The [alpha.13 handoff](releases/candidate-741cb69/README.md) now has
 editable manual and report, matching visually checked PDFs, candidate
 identity and acceptance matrix; local source and handoff archive contracts
-PASS. Standalone hosted publication pending. Manual/operational gates remain separate.
+PASS. Standalone hosted publication PASS (run 46428568851, job 141881870604); source artifact 15382976914, handoff artifact 15382922120, independently downloaded and matched published outer/inner SHA-256, inventory and local bytes. See [handoff evidence](evidence/alpha13-handoff-local-2026-11-30.md). Next feasible toolkit increment is blank quiz, worksheet and reviewer authoring without a provider. Manual/operational gates remain separate.
