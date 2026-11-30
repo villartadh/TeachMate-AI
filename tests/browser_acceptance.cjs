@@ -37,7 +37,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  await page.getByRole('button',{name:'Save edits'}).click();
  await page.getByText('Alin ang pangngalan?',{exact:true}).waitFor();
  await page.getByRole('checkbox').check();
- await page.getByLabel('Language',{exact:true}).selectOption('English');
+ await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('English');
  const pending=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download student copy'}).click();
  const download=await pending;
@@ -52,6 +52,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  const fixture={learningCompetency:'Identify nouns',objectives:['Identify nouns'],learnerContext:'Grade 5 learners',materials:['Paper'],preLesson:'Review',learningExperience:'Discuss nouns',guidedPractice:'Examples',independentPractice:'Exercises',assessment:'Quiz',assignment:'Homework',remediation:'Review examples',enrichment:'More examples'};
  await desktop.route('**/api/generate-lesson',route=>route.fulfill({json:{success:true,lessonPlan:fixture}}));
  await desktop.goto('http://127.0.0.1:3100/lesson-planner');
+ for(const name of ['Grade Level','Subject','Topic','Learning Competency','Lesson Plan Format'])assert.ok(await desktop.getByLabel(name,{exact:true}).isVisible());
  const selects=desktop.locator('form select');
  // Select the first available non-placeholder option in each control.
  for(let i=0;i<3;i++){const select=selects.nth(i);const values=await select.locator('option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean));assert.ok(values.length);await select.selectOption(values[0]);}
@@ -81,7 +82,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  await page.getByRole('button',{name:'Generate worksheet'}).click();await page.getByRole('heading',{name:'Review worksheet'}).waitFor();
  await page.getByLabel('Activity text').fill('Magbigay ng dalawang pangngalan.');await page.getByLabel('Expected answer').fill('Bata at guro');
  assert.equal(await page.getByRole('button',{name:'Download student Word'}).isEnabled(),false);await page.getByRole('checkbox').check();
- await page.getByLabel('Language',{exact:true}).selectOption('English');
+ await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('English');
  const ws=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const wsPath=await (await ws).path();validateWord(wsPath);const wsBytes=fs.readFileSync(wsPath);assert.ok(wsBytes.includes(Buffer.from('Magbigay ng dalawang pangngalan.')));assert.ok(!wsBytes.includes(Buffer.from('Bata at guro')));assert.ok(wsBytes.includes(Buffer.from('Pangalan:')));assert.ok(!wsBytes.includes(Buffer.from('Susi sa Pagwawasto')));
  const wt=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();const wtPath=await (await wt).path();validateWord(wtPath);const wtBytes=fs.readFileSync(wtPath);assert.ok(wtBytes.includes(Buffer.from('Bata at guro')));assert.ok(wtBytes.includes(Buffer.from('Susi sa Pagwawasto')));
  await page.getByLabel('Expected answer').fill('');assert.equal(await page.getByRole('button',{name:'Download teacher Word'}).isEnabled(),false);

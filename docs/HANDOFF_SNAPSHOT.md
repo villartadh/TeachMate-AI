@@ -1,2 +1,2 @@
-# Independent document acceptance
-Run 46349439407 at ddc415e passed localization and existing gates. Added independent Python ZIP/CRC/XML/A4 validation of five actual browser-downloaded teacher-tool Word files, and language retention checks after form selection changes. New CI pending. Main unchanged.
+# Accessibility corrective checkpoint
+Run 46349731872 failed at exact Language label locator before independent DOCX checks. Explicit accessible language name and role locator added; lesson planner five input labels associated with IDs, mobile padding improved, browser assertions added. CI pending. Main unchanged.

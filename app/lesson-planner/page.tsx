@@ -126,7 +126,7 @@ export default function LessonPlanner() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 p-8 text-gray-900">
+    <main className="min-h-screen bg-gray-100 p-4 text-gray-900 sm:p-8">
       <div className="mx-auto max-w-3xl">
         
         <h1 className="text-3xl font-bold text-gray-900">
@@ -145,12 +145,10 @@ export default function LessonPlanner() {
         >
 
           {/* Grade Level */}
-          <label className="block font-medium text-gray-700">
-            Grade Level
-          </label>
+          <label htmlFor="lesson-grade" className="block font-medium text-gray-700">Grade Level</label>
 
           <select
-            value={gradeLevel}
+            id="lesson-grade" value={gradeLevel}
             onChange={(e) => setGradeLevel(e.target.value)}
             className="mt-2 w-full rounded-lg border p-3"
             required
@@ -163,12 +161,10 @@ export default function LessonPlanner() {
 
 
           {/* Subject */}
-          <label className="mt-5 block font-medium text-gray-700">
-            Subject
-          </label>
+          <label htmlFor="lesson-subject" className="mt-5 block font-medium text-gray-700">Subject</label>
 
           <select
-            value={subject}
+            id="lesson-subject" value={subject}
             onChange={(e) => setSubject(e.target.value)}
             className="mt-2 w-full rounded-lg border p-3"
             required
@@ -184,12 +180,10 @@ export default function LessonPlanner() {
 
 
           {/* Topic */}
-          <label className="mt-5 block font-medium text-gray-700">
-            Topic
-          </label>
+          <label htmlFor="lesson-topic" className="mt-5 block font-medium text-gray-700">Topic</label>
 
           <input
-            type="text"
+            id="lesson-topic" type="text"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="Example: Pang-abay"
@@ -199,12 +193,10 @@ export default function LessonPlanner() {
 
 
           {/* Learning Competency */}
-          <label className="mt-5 block font-medium text-gray-700">
-            Learning Competency
-          </label>
+          <label htmlFor="lesson-competency" className="mt-5 block font-medium text-gray-700">Learning Competency</label>
 
           <textarea
-            value={competency}
+            id="lesson-competency" value={competency}
             onChange={(e) => setCompetency(e.target.value)}
             placeholder="Enter the learning competency..."
             rows={4}
@@ -214,12 +206,10 @@ export default function LessonPlanner() {
 
 
           {/* Format */}
-          <label className="mt-5 block font-medium text-gray-700">
-            Lesson Plan Format
-          </label>
+          <label htmlFor="lesson-format" className="mt-5 block font-medium text-gray-700">Lesson Plan Format</label>
 
           <select
-            value={format}
+            id="lesson-format" value={format}
             onChange={(e) => setFormat(e.target.value)}
             className="mt-2 w-full rounded-lg border p-3"
             required

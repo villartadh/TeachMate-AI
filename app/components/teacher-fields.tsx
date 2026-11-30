@@ -9,7 +9,7 @@ export function TeacherFields({gradeLevel,setGrade,subject,setSubject,topic,setT
  <label className="block sm:col-span-2">Topic<input required maxLength={2000} className={field} value={topic} onChange={e=>setTopic(e.target.value)}/></label>
  <label className="block sm:col-span-2">Learning competency<textarea required maxLength={2000} className={field} value={competency} onChange={e=>setCompetency(e.target.value)}/></label>
  <label className="block">{countLabel}<input required type="number" min={1} max={50} step={1} className={field} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
- <label className="block">Language<select className={field} value={language} onChange={e=>setLanguage(e.target.value)}><option>English</option><option>Filipino</option></select></label>
+ <label className="block">Language<select aria-label="Language" className={field} value={language} onChange={e=>setLanguage(e.target.value)}><option>English</option><option>Filipino</option></select></label>
 
  </div>;
 }
