@@ -64,3 +64,17 @@ for payload, expected in [({}, 400), ({"gradeLevel":"Grade 5","subject":"Filipin
         print("PASS reviewer API", expected)
     else:
         raise AssertionError("Unexpected reviewer success without credentials")
+
+# Reject oversized field values before contacting any provider.
+for module in ["lesson", "assessment", "worksheet", "reviewer"]:
+    payload = {"gradeLevel":"Grade 5","subject":"Filipino","topic":"x"*2001,"competency":"Identify nouns","format":"DLL","count":10,"language":"Filipino"}
+    for raw in [json.dumps(payload).encode(), b"{invalid"]:
+        request = urllib.request.Request(BASE + "/api/generate-" + module, data=raw, headers={"Content-Type":"application/json"}, method="POST")
+        try:
+            urllib.request.urlopen(request, timeout=10)
+        except urllib.error.HTTPError as error:
+            assert error.code == 400, (module,error.code)
+            assert json.loads(error.read()).get("success") is False
+        else:
+            raise AssertionError("Invalid payload accepted: " + module)
+    print("PASS malformed and oversized fields", module)

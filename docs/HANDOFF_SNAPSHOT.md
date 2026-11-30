@@ -1,2 +1,2 @@
-# Accessibility corrective checkpoint
-Run 46349731872 failed at exact Language label locator before independent DOCX checks. Explicit accessible language name and role locator added; lesson planner five input labels associated with IDs, mobile padding improved, browser assertions added. CI pending. Main unchanged.
+# API hardening checkpoint
+Run 46350349403 at 0d7ee97 passed corrective accessibility and independent browser DOCX acceptance. Lesson input field limits aligned with teacher tools; teacher data serialized as JSON in lesson prompt; eight production HTTP rejection cases added. New CI pending. Main unchanged. Body size, rate limits and deployment access controls remain open.
