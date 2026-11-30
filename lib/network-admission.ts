@@ -3,7 +3,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@redis/client";
 
-const ROUTES = new Set(["/api/generate-lesson", "/api/generate-assessment", "/api/generate-reviewer", "/api/generate-worksheet"]);
+const ROUTES = new Set(["/api/generate-lesson", "/api/generate-assessment", "/api/generate-reviewer", "/api/generate-worksheet", "/api/generate-rubric"]);
 const IDENTITY_HEADER = "x-teachmate-identity";
 const LEASE_MS = 180_000; // bounded body read + provider timeout + recovery margin
 type Env = Record<string, string | undefined>;

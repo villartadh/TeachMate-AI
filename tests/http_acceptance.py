@@ -14,7 +14,7 @@ for attempt in range(60):
 else:
     raise RuntimeError("Production server did not become ready")
 
-for path, marker in [("/", "TeachMate"), ("/lesson-planner", "Lesson Planner"), ("/lesson-library", "Lesson Library"), ("/assessment", "Assessment Generator"), ("/worksheet", "Worksheet Maker")]:
+for path, marker in [("/", "TeachMate"), ("/lesson-planner", "Lesson Planner"), ("/lesson-library", "Lesson Library"), ("/assessment", "Assessment Generator"), ("/worksheet", "Worksheet Maker"), ("/rubric", "Rubric Creator")]:
     with urllib.request.urlopen(BASE + path, timeout=10) as response:
         assert response.status == 200, path
         assert marker in response.read().decode(), path
@@ -69,8 +69,19 @@ for payload, expected in [({}, 400), ({"gradeLevel":"Grade 5","subject":"Filipin
     else:
         raise AssertionError("Unexpected reviewer success without credentials")
 
+for payload, expected in [({}, 400), ({"gradeLevel":"Grade 5","subject":"Filipino","topic":"Pangngalan","competency":"Identify nouns","task":"Present examples","count":2,"language":"Filipino"},503)]:
+    request = urllib.request.Request(BASE + "/api/generate-rubric", data=json.dumps(payload).encode(), headers={"Content-Type":"application/json"}, method="POST")
+    try:
+        urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        assert error.code == expected, error.code
+        assert json.loads(error.read()).get("success") is False
+        print("PASS rubric API", expected)
+    else:
+        raise AssertionError("Unexpected rubric success without credentials")
+
 # Reject oversized field values before contacting any provider.
-for module in ["lesson", "assessment", "worksheet", "reviewer"]:
+for module in ["lesson", "assessment", "worksheet", "reviewer", "rubric"]:
     payload = {"gradeLevel":"Grade 5","subject":"Filipino","topic":"x"*2001,"competency":"Identify nouns","format":"DLL","count":10,"language":"Filipino"}
     for raw in [json.dumps(payload).encode(), b"{invalid"]:
         request = urllib.request.Request(BASE + "/api/generate-" + module, data=raw, headers={"Content-Type":"application/json"}, method="POST")
@@ -83,7 +94,7 @@ for module in ["lesson", "assessment", "worksheet", "reviewer"]:
             raise AssertionError("Invalid payload accepted: " + module)
     print("PASS malformed and oversized fields", module)
 
-for module in ["lesson","assessment","worksheet","reviewer"]:
+for module in ["lesson","assessment","worksheet","reviewer","rubric"]:
     for data in [b"x"*65537, iter([b"x"*32768,b"x"*32769])]:
         request = urllib.request.Request(BASE + "/api/generate-" + module, data=data, headers={"Content-Type":"application/json"}, method="POST")
         try:
@@ -96,7 +107,7 @@ for module in ["lesson","assessment","worksheet","reviewer"]:
     print("PASS bounded request body", module)
 
 # Browser cross-origin protection on every generation endpoint.
-for module in ["lesson","assessment","worksheet","reviewer"]:
+for module in ["lesson","assessment","worksheet","reviewer","rubric"]:
     for headers in [{"Origin":"https://untrusted.example"},{"Sec-Fetch-Site":"cross-site"}]:
         request = urllib.request.Request(BASE + "/api/generate-" + module, data=b"{}", headers=headers, method="POST")
         try:
@@ -109,7 +120,7 @@ for module in ["lesson","assessment","worksheet","reviewer"]:
 
 
 # Local mode must not allow a public DNS alias, even when it reaches loopback.
-for module in ["lesson", "assessment", "worksheet", "reviewer"]:
+for module in ["lesson", "assessment", "worksheet", "reviewer", "rubric"]:
     for headers in [
         {"Host": "untrusted.example:3100", "Origin": "http://untrusted.example:3100"},
         {"Host": "untrusted.example:3100"},

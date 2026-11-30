@@ -5,6 +5,7 @@ const tools = [
  {name:"Worksheet Maker",description:"Build classroom activities with expected answers.",href:"/worksheet",action:"Create Worksheet",symbol:"02"},
  {name:"Quiz Maker",description:"Create multiple-choice assessments and answer keys.",href:"/assessment",action:"Create Quiz",symbol:"03"},
  {name:"Reviewer Maker",description:"Prepare study guides with key concepts and explanations.",href:"/reviewer",action:"Create Reviewer",symbol:"04"},
+ {name:"Rubric Creator",description:"Create editable performance criteria and four-level scoring guides.",href:"/rubric",action:"Create Rubric",symbol:"05"},
 ];
 export default function Home(){
  return <main className="min-h-screen bg-slate-50 text-slate-900">

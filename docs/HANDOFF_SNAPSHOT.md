@@ -79,6 +79,7 @@ local ZIPs PASS. Candidate identity remains 898e2f3. See
 
 One-time engineering workflow modification revalidation on bc9b1e1
 (run 46422921858): Linux 141862425833 PASS, Windows 141863474129 PASS.
-The next substantive implementation is the planned rubric creator, with
-bounded inputs, reviewed editable criteria/levels and structurally
-validated Word export. Manual/operational gates remain separate.
+Alpha.13 now implements the planned rubric creator, with bounded inputs,
+reviewed editable criteria/levels, key-free blank creation and structurally
+validated Word scoring-sheet export. Hosted engineering acceptance is
+pending. Manual/operational gates remain separate.

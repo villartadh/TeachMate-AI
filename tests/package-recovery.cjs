@@ -170,7 +170,7 @@ function offlineReject(root){
   assert.deepEqual(JSON.parse(await exportBackup(page)),latestData);
   await stop();
   if(crossVersion){
-   // An original alpha.11 backup must also restore into a brand-new alpha.12
+   // An original baseline backup must also restore into a brand-new candidate
    // browser profile. Then revisit the shared profile to prove re-upgrade.
    await start(alternate);
    page=await openProfile('new-version-fresh');await load(page,0);
@@ -180,7 +180,7 @@ function offlineReject(root){
    page=await openProfile('primary-profile');await load(page,2);
    assert.deepEqual(JSON.parse(await exportBackup(page)),latestData);
    await stop();
-   console.log('PASS distinct-version upgrade, alpha.12 changes preserved by alpha.11 rollback, reverse backup restore, old backup restore in fresh alpha.12 profile and re-upgrade');
+   console.log('PASS distinct-version upgrade, '+newIdentity.version+' changes preserved by '+oldIdentity.version+' rollback, reverse backup restore, old backup restore in fresh '+newIdentity.version+' profile and re-upgrade');
   }
   console.log('PASS independent package relocation, browser-profile persistence, corruption refusal, rollback, fresh-profile backup recovery, duplicate/conflict preservation');
  }finally{try{await stop()}finally{fs.rmSync(temp,{recursive:true,force:true})}}

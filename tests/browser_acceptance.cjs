@@ -25,13 +25,13 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  // Invalid input cannot trigger a paid provider call.
  const boundary=await page.evaluate(async()=>{
   const results=[];
-  for(const kind of ['lesson','assessment','worksheet','reviewer']){
+  for(const kind of ['lesson','assessment','worksheet','reviewer','rubric']){
    const reply=await fetch('/api/generate-'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    results.push({kind,status:reply.status,success:(await reply.json()).success});
   }
   return results;
  });
- assert.deepEqual(boundary,['lesson','assessment','worksheet','reviewer'].map(kind=>({kind,status:400,success:false})));
+ assert.deepEqual(boundary,['lesson','assessment','worksheet','reviewer','rubric'].map(kind=>({kind,status:400,success:false})));
  console.log('PASS real browser loopback API boundary');
  assert.ok(await page.getByRole('link',{name:'Lesson Library',exact:true}).isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
@@ -108,7 +108,38 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  const rv=page.waitForEvent('download');await page.getByRole('button',{name:'Download reviewer Word'}).click();const rvPath=await (await rv).path();validateWord(rvPath);assert.ok(fs.readFileSync(rvPath).includes(Buffer.from('Ngalan ng tao, bagay o lugar.')));
  await page.getByRole('textbox',{name:'Explanation',exact:true}).fill('');assert.equal(await page.getByRole('button',{name:'Download reviewer Word'}).isEnabled(),false);
  console.log('PASS reviewer editing, review and Word export');
- for(const route of ['/assessment','/worksheet','/reviewer']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
+ await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Rubric'}).click();
+ await page.getByRole('heading',{name:'Rubric Creator'}).waitFor();
+ await page.getByLabel('Topic',{exact:true}).fill('Oral presentation');await page.getByLabel('Learning competency').fill('Speak clearly');await page.getByLabel('Performance task').fill('Present examples of nouns');await page.getByLabel('Criterion count').fill('2');
+ const rubricExport=page.getByRole('button',{name:'Download rubric Word'}),rubricReview=page.getByRole('checkbox');
+ let rubricCalls=0;
+ const rubricFixture={title:'Pagtatanghal',instructions:'Piliin ang antas.',levels:['Napakahusay','Mahusay','Katamtaman','Nagsisimula'],criteria:[{name:'Nilalaman',descriptors:['Kumpleto','Halos kumpleto','May ilang ideya','Kulang']},{name:'Paglalahad',descriptors:['Malinaw','Karaniwang malinaw','Minsang malinaw','Hindi malinaw']}]};
+ await page.route('**/api/generate-rubric',async route=>{rubricCalls++;const request=route.request().postDataJSON();assert.equal(request.count,2);assert.equal(request.task,'Present examples of nouns');assert.equal(request.language,'Filipino');await route.fulfill({json:{success:true,rubric:rubricFixture}})});
+ await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('English');
+ await page.getByRole('button',{name:'Create blank rubric'}).click();await page.getByRole('heading',{name:'Review rubric'}).waitFor();
+ assert.equal(rubricCalls,0);assert.ok(await page.getByText('Maximum score: 8 points').isVisible());
+ assert.equal(await rubricReview.isEnabled(),false);assert.equal(await rubricExport.isEnabled(),false);
+ for(let i=1;i<=2;i++){
+  await page.getByLabel('Criterion '+i+' name',{exact:true}).fill('Criterion '+i+' sample');
+  for(let score=4;score>=1;score--)await page.getByLabel('Criterion '+i+' descriptor ('+score+' points)',{exact:true}).fill('Observable level '+score);
+ }
+ assert.equal(await rubricReview.isEnabled(),true);assert.equal(await rubricExport.isEnabled(),false);
+ await rubricReview.check();const blankWord=page.waitForEvent('download');await rubricExport.click();const blankPath=await (await blankWord).path();validateWord(blankPath);assert.ok(fs.readFileSync(blankPath).includes(Buffer.from('Total score: ____ / 8')));
+ await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('Filipino');
+ await page.getByRole('button',{name:'Generate rubric'}).click();await page.getByLabel('Rubric title').waitFor();
+ await page.waitForFunction(()=>document.querySelector('input')&&Array.from(document.querySelectorAll('input')).some(el=>el.value==='Pagtatanghal'));
+ assert.equal(rubricCalls,1);assert.equal(await rubricExport.isEnabled(),false);
+ await rubricReview.check();
+ await page.getByLabel('Level 1 label').fill('Mahusay');assert.equal(await rubricReview.isEnabled(),false);assert.equal(await rubricExport.isEnabled(),false);
+ await page.getByLabel('Level 1 label').fill('Nagsisimula');await rubricReview.check();
+ await page.getByLabel('Criterion 1 descriptor (4 points)',{exact:true}).fill('Kumpleto at may halimbawa');
+ assert.equal(await rubricExport.isEnabled(),false);await rubricReview.check();
+ await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('English');
+ const rubricWord=page.waitForEvent('download');await rubricExport.click();const rword=await rubricWord;assert.equal(rword.suggestedFilename(),'rubric.docx');const rubPath=await rword.path();validateWord(rubPath);
+ const rubricBytes=fs.readFileSync(rubPath);assert.ok(rubricBytes.includes(Buffer.from('Kabuuang iskor: ____ / 8')));assert.ok(rubricBytes.includes(Buffer.from('Kumpleto at may halimbawa')));
+ await page.setViewportSize({width:320,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'populated rubric mobile overflow');
+ console.log('PASS offline and mock-generated rubric, scoring validation, teacher review, localized Word and mobile draft');
+ for(const route of ['/assessment','/worksheet','/reviewer','/rubric']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
  console.log('PASS shared teacher form responsive checks');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

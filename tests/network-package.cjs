@@ -38,7 +38,7 @@ async function main(){
   };
   await verify(lesson,'{}',null,401);
   await verify(lesson,'{}',signed(),403,{origin:'https://other.test'});
-  for(const route of ['lesson','assessment','reviewer','worksheet'].map(item=>'/api/generate-'+item)){
+  for(const route of ['lesson','assessment','reviewer','worksheet','rubric'].map(item=>'/api/generate-'+item)){
    const token=signed('{}',route);
    await verify(route,'{}',token,400);
    await verify(route,'{}',token,401);
@@ -46,7 +46,11 @@ async function main(){
   await verify(lesson,'{"tampered":true}',signed(),401);
   const valid=JSON.stringify({gradeLevel:'5',subject:'Math',topic:'Fractions',competency:'Add fractions',format:'DLL'});
   await verify(lesson,valid,signed(valid),503);
-  console.log('Packaged authenticated network gate verified for all four generation routes. No provider calls.');
+  const rubric='/api/generate-rubric';
+  await verify(rubric,'{}',null,401);
+  const rubricBody=JSON.stringify({gradeLevel:'5',subject:'Math',topic:'Fractions',competency:'Add fractions',task:'Demonstrate fractions',count:2,language:'English'});
+  await verify(rubric,rubricBody,signed(rubricBody,rubric),503);
+  console.log('Packaged authenticated network gate verified for all five generation routes. No provider calls.');
  }finally{
   child.kill('SIGTERM');
   const stopped=await Promise.race([done.then(()=>true),new Promise(r=>setTimeout(()=>r(false),5000))]);

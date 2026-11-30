@@ -82,7 +82,7 @@ test('store release failure does not leak data or replace completed work',async(
  const r=await wrapper(s).withGenerationRequest(request(),async()=>new Response('safe'));
  assert.equal(await r.text(),'safe');
 });
-test('all four production routes use authenticated wrapper and network output cap (mock provider)',async()=>{
+test('all five production routes use authenticated wrapper and network output cap (mock provider)',async()=>{
  const s=store(),guard=wrapper(s),capacity=load('lib/generation-capacity.ts');
  const generation=load('lib/assessment-generation.ts',{'./assessment':load('lib/assessment.ts')});
  const lesson=Object.fromEntries(['learningCompetency','learnerContext','preLesson','learningExperience','guidedPractice','independentPractice','assessment','assignment','remediation','enrichment'].map(k=>[k,'Sample']));
@@ -91,10 +91,11 @@ test('all four production routes use authenticated wrapper and network output ca
   ['lesson','lesson-plan',load('lib/lesson-plan.ts'),lesson],
   ['assessment','assessment-handler',load('lib/assessment-handler.ts',{'./assessment-generation':generation}),{title:'Test',items:[{question:'2+2?',choices:['2','3','4','5'],answer:2}]}],
   ['reviewer','reviewer',load('lib/reviewer.ts',{'./assessment-generation':generation}),{title:'Study',overview:'Math',items:[{concept:'Addition',explanation:'Combine numbers'}]}],
-  ['worksheet','worksheet',load('lib/worksheet.ts',{'./assessment-generation':generation}),{title:'Test',instructions:'Answer',items:[{activity:'2+2?',answer:'4'}]}]
+  ['worksheet','worksheet',load('lib/worksheet.ts',{'./assessment-generation':generation}),{title:'Test',instructions:'Answer',items:[{activity:'2+2?',answer:'4'}]}],
+  ['rubric','rubric',load('lib/rubric.ts',{'./assessment-generation':generation}),{title:'Rubric',instructions:'Select one level',levels:['A','B','C','D'],criteria:[{name:'Content',descriptors:['All','Most','Some','Few']},{name:'Delivery',descriptors:['Clear','Mostly clear','Sometimes clear','Unclear']}]}]
  ];
- const body=JSON.stringify({gradeLevel:'5',subject:'Math',topic:'Fractions',competency:'Add fractions',format:'DLL',count:1,language:'English'});
  for(const [name,handler,dependency,output] of fixtures){
+  const body=JSON.stringify({gradeLevel:'5',subject:'Math',topic:'Fractions',competency:'Add fractions',format:'DLL',count:name==='rubric'?2:1,language:'English',task:'Demonstrate fractions'});
   const path='/api/generate-'+name;let calls=0;
   const route=load('app'+path+'/route.ts',{'@/lib/request-limit':guard,'@/lib/generation-capacity':capacity,
    ['@/lib/'+handler]:dependency,openai:class {
@@ -106,5 +107,5 @@ test('all four production routes use authenticated wrapper and network output ca
   assert.equal(calls,0);
   assert.equal((await route.POST(request(body,path))).status,200,name);assert.equal(calls,1);
  }
- assert.deepEqual(s.calls,{acquire:8,release:8});
+ assert.deepEqual(s.calls,{acquire:10,release:10});
 });
