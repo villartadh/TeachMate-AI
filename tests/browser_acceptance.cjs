@@ -56,6 +56,29 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  console.log('PASS real browser loopback API boundary');
  assert.ok(await page.getByRole('link',{name:'Lesson Library',exact:true}).isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ // Verify all six workspace destinations, compact layouts and keyboard navigation.
+ const workspace=await browser.newPage({viewport:{width:320,height:844}});
+ try{
+  const destinations=[['Create Lesson','/lesson-planner'],['Create Worksheet','/worksheet'],['Create Quiz','/assessment'],['Create Reviewer','/reviewer'],['Create Rubric','/rubric'],['Open saved lessons','/lesson-library']];
+  await workspace.goto('http://127.0.0.1:3100',{waitUntil:'networkidle'});
+  assert.equal(await workspace.getByRole('article').count(),6);
+  for(const name of ['Manual authoring','AI-assisted authoring','Keep your work safe'])assert.ok(await workspace.getByRole('heading',{name,exact:true}).isVisible());
+  for(const width of [320,390,768,1366]){
+   await workspace.setViewportSize({width,height:844});
+   assert.ok(await workspace.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'workspace overflow at '+width);
+   for(const [name,route] of destinations){const link=workspace.getByRole('link',{name,exact:true});assert.equal(await link.getAttribute('href'),route);assert.ok((await link.boundingBox()).height>=44,'short touch target '+name);}
+  }
+  await workspace.keyboard.press('Tab');
+  assert.equal(await workspace.evaluate(()=>document.activeElement?.textContent?.trim()),'Lesson Library');
+  for(const [name,route] of destinations){
+   await workspace.getByRole('link',{name,exact:true}).click();
+   await workspace.waitForURL('**'+route);
+   const back=workspace.getByRole('link',{name:'Dashboard',exact:true});
+   await back.click();await workspace.waitForURL('http://127.0.0.1:3100/');
+   await workspace.getByRole('heading',{name:'Teaching tools',exact:true}).waitFor();
+  }
+  console.log('PASS workspace all routes, direct return navigation, keyboard and responsive touch targets');
+ }finally{await workspace.close();}
  await page.getByRole('link',{name:'Create Quiz'}).click();
  await page.getByRole('heading',{name:'Assessment Generator'}).waitFor();
  await page.getByLabel('Topic',{exact:true}).fill('Pangngalan');
@@ -181,6 +204,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert.equal((await lessonRecords())[1].plan.assessment,savedManual.plan.assessment);
  await offlineLesson.getByLabel('Edit Assessment',{exact:true}).fill('Revised teacher-owned assessment');
  await offlineLesson.getByRole('button',{name:'Save Changes',exact:true}).click();
+ // Dashboard navigation must not discard unsaved manual lesson edits.
+ let departureDialog=false;
+ offlineLesson.once('dialog',async d=>{departureDialog=true;assert.match(d.message(),/Unsaved changes/);await d.dismiss();});
+ await offlineLesson.getByRole('link',{name:'Dashboard',exact:true}).click();
+ assert.ok(departureDialog);assert.match(offlineLesson.url(),/lesson-planner/);
+ await offlineLesson.getByText('Revised teacher-owned assessment',{exact:true}).waitFor();
  // Decline a replacement without discarding the committed but unsaved edits.
  offlineLesson.once('dialog',d=>d.dismiss());
  await offlineLesson.getByRole('button',{name:'Create blank lesson'}).click();

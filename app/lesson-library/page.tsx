@@ -72,7 +72,10 @@ export default function LessonLibraryPage() {
   }
   const visible=records.filter(r=>r.topic.toLowerCase().includes(query.trim().toLowerCase())&&(!grade||r.gradeLevel===grade)&&(!subject||r.subject===subject)&&(!format||r.format===format));
   return <main className="min-h-screen bg-gray-100 p-6 text-gray-900"><div className="mx-auto max-w-4xl">
-    <a href="/lesson-planner" className="text-blue-700 underline">Lesson Planner</a>
+    <nav aria-label="Workspace navigation" className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      <a href="/" className="inline-flex min-h-11 items-center text-blue-700 underline">Dashboard</a>
+      <a href="/lesson-planner" className="inline-flex min-h-11 items-center text-blue-700 underline">Lesson Planner</a>
+    </nav>
     <h1 className="mt-4 text-3xl font-bold">Lesson Library</h1>
     <p className="mt-2">Lessons are stored in this browser only. Clearing browser data may remove them.</p>
     <button type="button" onClick={refresh} className="my-4 rounded-lg bg-blue-700 px-4 py-2 text-white">{loaded?"Refresh lessons":"Load saved lessons"}</button>
