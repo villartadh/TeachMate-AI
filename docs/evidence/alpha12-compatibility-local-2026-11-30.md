@@ -31,3 +31,15 @@ Supplemental local Node v24.22.3:
 No destructive schema migration, paid call, deployment, or promotion.
 Physical Windows, native Word, authorized live provider and deployment
 acceptance remain NOT RUN.
+
+## First hosted attempt and correction
+
+Run 46417153563, exact 29ae492d7c7bcbbe46ed13476bd763dd083cd6e4:
+dependency/audit, Node/Python/Redis, typecheck/lint/build, exact Linux
+ZIP/extraction (1426 files), HTTP and packaged signed network, normal
+Chromium acceptance PASS. Recovery harness FAIL: global ARIA alert
+detachment waited on the permanently mounted Next.js route announcer
+(`__next-route-announcer__`). Cross-version, Windows and handoff gates
+skipped; no new candidate artifact published. Corrected the harness to
+scope alert detection to the application main element. No production
+code change in this correction. Exact-source retry required.

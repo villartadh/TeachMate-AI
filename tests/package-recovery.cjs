@@ -94,11 +94,12 @@ async function importBackup(page,backup,message,{dialogExpected=true,accept=true
  const handler=async dialog=>{seen++;dialogText=dialog.message();if(accept)await dialog.accept();else await dialog.dismiss();};
  page.on('dialog',handler);
  try{
-  // Remove the prior alert so the check proves this particular import completed.
+  // Scope the app alert to main; Next's permanent route announcer is also an alert.
+  const appAlert=page.locator('main').getByRole('alert');
   await page.getByRole('button',{name:/Load saved lessons|Refresh lessons/}).click();
-  await page.getByRole('alert').waitFor({state:'detached'});
+  await appAlert.waitFor({state:'detached'});
   await page.getByLabel('Import backup').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.isBuffer(backup)?backup:Buffer.from(JSON.stringify(backup))});
-  await page.getByRole('alert').filter({hasText:message}).waitFor();
+  await appAlert.filter({hasText:message}).waitFor();
   assert.equal(seen,dialogExpected?1:0,'Expected import confirmation behavior');
   if(prompt)assert.match(dialogText,prompt);
  }finally{page.off('dialog',handler);}
