@@ -1,2 +1,2 @@
-# Network deployment safety checkpoint
-Run 46371728913 at 3456d13 passed cross-origin protection. Added explicit network-mode fail-closed generation guard and unit regression. CI pending. Flag is opt-in, not authentication or exposure detection. Main unchanged.
+# Local deployment boundary
+Run 46377564159 at 8972609 passed network-mode fail-closed guard. Default npm dev/start now bind to loopback. CI pending. Network authentication and distributed limits remain outstanding; no public deployment. Main unchanged.
