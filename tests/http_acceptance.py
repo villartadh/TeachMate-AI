@@ -1,0 +1,33 @@
+import json
+import time
+import urllib.request
+import urllib.error
+
+BASE = "http://127.0.0.1:3100"
+for attempt in range(60):
+    try:
+        with urllib.request.urlopen(BASE, timeout=2) as response:
+            if response.status == 200:
+                break
+    except (OSError, urllib.error.URLError):
+        time.sleep(1)
+else:
+    raise RuntimeError("Production server did not become ready")
+
+for path, marker in [("/", "TeachMate"), ("/lesson-planner", "Lesson Planner"), ("/lesson-library", "Lesson Library")]:
+    with urllib.request.urlopen(BASE + path, timeout=10) as response:
+        assert response.status == 200, path
+        assert marker in response.read().decode(), path
+    print("PASS", path)
+
+request = urllib.request.Request(BASE + "/api/generate-lesson", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+try:
+    urllib.request.urlopen(request, timeout=10)
+except urllib.error.HTTPError as error:
+    assert error.code in (400, 503), error.code
+    body = json.loads(error.read())
+    assert body.get("success") is False
+    assert isinstance(body.get("error"), str)
+    print("PASS invalid request rejected")
+else:
+    raise AssertionError("Invalid request unexpectedly succeeded")
