@@ -1,2 +1,2 @@
-# Assessment interface
-Hosted run 46339501475 passed at b23b7a1bf04c14d5ab9eaf4d2080449c69b9d149. Reviewed installed client component guide. Added dashboard link, assessment form, validated preview, teacher review checkbox and separate text downloads. Production route smoke check added. New CI pending. Next editable questions and browser acceptance. Main unchanged; no paid calls or promotion.
+# Assessment editing and browser gate
+Hosted run 46339858254 passed at bee9901bb47dfbafe6fb189130cae36a2cf14084. Added editable assessment draft, validated save/cancel, review reset and mobile Chromium mock-provider workflow with student/teacher download checks. Browser tool installed in isolated runner prefix with pinned direct version (transitive dependencies not locked). New CI pending. Main unchanged; no live paid calls or promotion.
