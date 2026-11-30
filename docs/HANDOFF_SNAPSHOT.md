@@ -46,3 +46,26 @@ distinct clean alpha.12 runtime with a real persistent Chromium profile,
 cancellation, future-schema refusal, rollback, bidirectional backup restore
 and re-upgrade. This is software-version compatibility, not a schema rewrite.
 Hosted results pending; protected main and manual acceptance gates unchanged.
+
+## Verified alpha.12 handoff
+
+Exact candidate 898e2f3668b9077afd484eeca37145e59fd5819e (tree
+af720d18d3dbbff8dd9b789d752597f37e1a018a), run 46417660589: Linux
+141844372052 and Windows 141845655485 PASS; the historical alpha.11
+handoff regression also passed. Runtime artifacts 15376933251 (Linux
+1426 inventoried files) and 15376538810 (Windows 1656 inventoried files).
+The first harness-only failure on 29ae492 was corrected by scoping the
+application alert; exact corrected hosted Chromium proved distinct-version
+compatibility, rollback and bidirectional restore using 4877a06 and
+898e2f3, schema 1. Protected main unchanged.
+
+The [alpha.12 candidate handoff](releases/candidate-898e2f3/README.md)
+contains dated editable manual and IMRAD report (three visibly checked
+Letter pages each), matching PDFs, candidate identity and acceptance
+matrix. Source ZIP is pinned to the exact runtime commit, not subsequent
+documentation. The new independent handoff workflow verifies the prior
+exact successful GitHub run, jobs, cross-version step and both available
+runtime artifact digests before producing reproducible separate ZIPs.
+Documentation-only development pushes no longer invoke runtime builds;
+runtime/workflow changes and pull requests retain the engineering gate.
+Hosted handoff publication pending. The prior alpha.11 records remain intact.

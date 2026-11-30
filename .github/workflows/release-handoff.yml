@@ -1,0 +1,75 @@
+name: TeachMate AI pinned release handoff
+on:
+  push:
+    branches: [dev/dependency-recovery, develop]
+    paths:
+      - 'docs/releases/HANDOFF_CANDIDATE'
+      - 'docs/releases/candidate-*/**'
+      - 'scripts/build_handoff_documents.py'
+      - 'scripts/package_handoff.py'
+      - 'scripts/verify_candidate_ci.py'
+      - 'tests/handoff_package_test.py'
+      - 'tests/handoff_evidence_test.py'
+      - '.github/workflows/release-handoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: teachmate-handoff-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release-handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Handoff archive and CI provenance contracts
+        run: |
+          python3 -m unittest discover -s tests -p 'handoff_package_test.py'
+          python3 -m unittest discover -s tests -p 'handoff_evidence_test.py'
+      - name: Resolve and verify the pinned accepted engineering candidate
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          selected="$(cat docs/releases/HANDOFF_CANDIDATE)"
+          [[ "$selected" =~ ^candidate-[0-9a-f]{7}$ ]]
+          candidate="docs/releases/$selected"
+          candidate_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sourceCommit"])' "$candidate/candidate.json")"
+          [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$selected" = "candidate-${candidate_sha:0:7}"
+          python3 scripts/verify_candidate_ci.py --candidate "$candidate"
+          echo "path=$candidate" >> "$GITHUB_OUTPUT"
+          echo "short=${candidate_sha:0:7}" >> "$GITHUB_OUTPUT"
+      - name: Build and verify pinned source and handoff archives
+        env:
+          CANDIDATE: ${{ steps.candidate.outputs.path }}
+        run: |
+          output="$RUNNER_TEMP/teachmate-handoff"
+          python3 scripts/package_handoff.py build --candidate "$CANDIDATE" --output "$output"
+          python3 scripts/package_handoff.py verify --candidate "$CANDIDATE" --output "$output"
+          python3 scripts/package_handoff.py build --candidate "$CANDIDATE" --output "$RUNNER_TEMP/teachmate-handoff-repeat"
+          diff -rq "$output" "$RUNNER_TEMP/teachmate-handoff-repeat"
+          (cd "$output" && sha256sum --check -- *.zip.sha256)
+      - name: Preserve separately verified source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-source-${{ steps.candidate.outputs.short }}
+          path: |
+            ${{ runner.temp }}/teachmate-handoff/*-source.zip
+            ${{ runner.temp }}/teachmate-handoff/*-source.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve separately verified handoff archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-handoff-${{ steps.candidate.outputs.short }}
+          path: |
+            ${{ runner.temp }}/teachmate-handoff/*-handoff.zip
+            ${{ runner.temp }}/teachmate-handoff/*-handoff.zip.sha256
+          if-no-files-found: error
+          retention-days: 14

@@ -43,3 +43,25 @@ detachment waited on the permanently mounted Next.js route announcer
 skipped; no new candidate artifact published. Corrected the harness to
 scope alert detection to the application main element. No production
 code change in this correction. Exact-source retry required.
+
+## Corrected exact-source hosted acceptance
+
+Corrected commit 898e2f3668b9077afd484eeca37145e59fd5819e, tree
+af720d18d3dbbff8dd9b789d752597f37e1a018a, run 46417660589: all
+three jobs PASS. Linux job 141844372052, Windows job 141845655485,
+prior alpha.11 handoff job 141846527823. Linux hosted 113/113 Node,
+13/13 runtime Python, 4/4 isolated Redis and audit zero reported production
+vulnerabilities. Handoff Python 5/5; Windows portable contracts, real
+HTTP/assets and clean stop passed. Linux artifact 15376933251
+(1426 verified files), Windows artifact 15376538810 (1656 verified files).
+The descriptor in docs/releases/candidate-898e2f3 records their exact
+outer artifact digests.
+
+The distinct-version gate rebuilt clean alpha.11 4877a06 (1425 verified
+files) alongside clean alpha.12. Real Chromium verified unchanged initial
+storage, old backup preview/cancel, future-schema refusal, duplicate-ID
+preservation and confirmed import, corrupted package refusal, alpha.11
+rollback preserving newer records, backup restoration in both directions,
+re-upgrade and both offline integrity checks. Schema 1 retained; no
+destructive conversion. Physical Windows, native Microsoft Word, live
+provider and deployment acceptance remain NOT RUN.

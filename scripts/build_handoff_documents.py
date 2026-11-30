@@ -5,6 +5,7 @@ with a trusted Word-compatible renderer before packaging the PDFs.
 """
 import argparse
 import json
+from datetime import date
 from pathlib import Path
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -89,9 +90,13 @@ def table(doc,headers,rows,widths,center=()):
         trPr=row._tr.get_or_add_trPr();trPr.append(OxmlElement('w:cantSplit'))
     doc.add_paragraph().paragraph_format.space_after=Pt(0)
 
+def display_date(c):
+    return date.fromisoformat(c['verificationDate']).strftime('%d %B %Y')
+
 def manual(c,out):
+    compatible=bool(c.get('crossVersion'))
     doc=style_doc('TeachMate AI  |  Operator manual')
-    title(doc,'TeachMate AI Operator Manual',f"Engineering candidate {c['version']}  |  Source {c['sourceCommit'][:7]}  |  30 November 2026")
+    title(doc,'TeachMate AI Operator Manual',f"Engineering candidate {c['version']}  |  Source {c['sourceCommit'][:7]}  |  {display_date(c)}")
     body(doc,"TeachMate AI prepares editable lesson plans, assessments, worksheets and reviewers for Grades 4–6. This manual explains safe local operation, classroom review and recovery. This candidate has passed hosted engineering tests; it is not a promoted production release.")
     heading(doc,'1  Install and start')
     numbered(doc,'1. Download the Windows x64 or Linux x64 package from the matching successful engineering workflow. The artifact contains the portable ZIP and its SHA-256 checksum. Verify the inner ZIP hash against its supplied checksum before extracting.')
@@ -120,7 +125,11 @@ def manual(c,out):
     numbered(doc,'1. Open Lesson Library and choose Download backup. Keep the readable JSON privately outside the program folder. Verify the browser completed the download.')
     numbered(doc,'2. Before updating, export a backup and preserve the previous verified package. Stop the server; extract and verify the replacement in a new folder. Start it on the same URL and use the same browser profile. Load saved lessons to check the library.')
     numbered(doc,'3. If the new package fails, stop it and start the previous verified folder. Preserve browser data and backups. Do not overwrite programs, edit the manifest or clear browser storage.')
-    numbered(doc,'4. To recover into a fresh profile, choose Import backup, select the reviewed JSON and confirm. Import adds missing lesson IDs and does not overwrite existing records. Repeated imports do not duplicate them. Invalid backups are rejected.')
+    if compatible:
+        numbered(doc,'4. Choose Import backup and select the reviewed JSON. Read the preview: new lessons are added; already-saved IDs stay unchanged. Confirm only if correct, or cancel without changing data. A newer unsupported format is refused; use a compatible version. Repeat imports do not duplicate lessons.')
+        body(doc,'Alpha.11 and alpha.12 use the same storage and backup schema 1. Hosted tests verified both directions on a shared browser profile and fresh-profile restoration; keep your own prior folder and private backup.')
+    else:
+        numbered(doc,'4. To recover into a fresh profile, choose Import backup, select the reviewed JSON and confirm. Import adds missing lesson IDs and does not overwrite existing records. Repeated imports do not duplicate them. Invalid backups are rejected.')
     body(doc,'The exact URL and browser profile determine where saved lesson data lives. A different port or browser profile may show an empty library. If current browser data is unreadable, preserve it and restore a reviewed backup in a separate profile.')
     heading(doc,'5  Troubleshooting')
     table(doc,['Symptom','Safe action'],[
@@ -134,30 +143,34 @@ def manual(c,out):
     doc.save(out/'TeachMate-AI-Operator-Manual.docx')
 
 def report(c,out):
+    compatible=bool(c.get('crossVersion'))
     def split_hash(value): return value[:32]+'\n'+value[32:]
     doc=style_doc('TeachMate AI  |  Engineering report')
-    title(doc,'TeachMate AI Engineering Report',f"IMRAD  |  Engineering candidate {c['version']}  |  30 November 2026")
+    title(doc,'TeachMate AI Engineering Report',f"IMRAD  |  Engineering candidate {c['version']}  |  {display_date(c)}")
     body(doc,'Engineering verification passed on the exact candidate identified below. This report records the tested behavior and separates automated verification from operator and deployment acceptance. It does not promote the protected baseline.')
     table(doc,['Identity','Recorded value'],[
       ['Source commit',c['sourceCommit']],['Source tree',c['sourceTree']],['Protected main',c['protectedMain']],['GitHub run',str(c['runId'])],['Candidate status','ENGINEERING PASS / NOT PROMOTED']
     ],[1.62,5.22])
     heading(doc,'Introduction')
-    body(doc,'TeachMate AI is a local-first web application for teachers preparing lesson plans, multiple-choice assessments, worksheets and study reviewers. The development objective is reliable local operation, recoverable teacher data, reviewed output and a traceable continuation process. The current milestone adds portable package integrity checks and an automated recovery rehearsal to a previously verified generation security boundary.')
+    body(doc,'TeachMate AI is a local-first web application for teachers preparing lesson plans, multiple-choice assessments, worksheets and study reviewers. The development objective is reliable local operation, recoverable teacher data, reviewed output and a traceable continuation process. The current milestone adds portable package integrity checks and an automated recovery rehearsal to a previously verified generation security boundary.' if not compatible else 'TeachMate AI is a local-first web application for teachers preparing lesson plans, assessments, worksheets and study reviewers. Alpha.12 adds a non-destructive backup preview, clear newer-format refusal, and a distinct-version compatibility rehearsal while retaining localStorage schema 1.')
     heading(doc,'Methods')
     body(doc,'The protected alpha.11 baseline was preserved. The development candidate was built from locked dependencies in GitHub Actions on Node.js 22. Linux hosted tests include API/LDC regressions, real isolated Redis, independent DOCX package checks, archive verification, relocated production HTTP, Chromium browser workflows and persistent browser recovery. Windows hosted tests build and relocate a separate x64 package, verify its inventoried files, exercise HTTP/assets and stop the process.')
-    body(doc,'Tests use mock responses or no provider credentials. The Redis service is isolated. The recovery rehearsal uses synthetic lesson records and two independent extractions of the same candidate, plus a fresh browser profile. No paid AI call, public deployment, real learner record or physical-device approval is part of these checks.')
+    if compatible:
+        body(doc,'The cross-version gate rebuilt verified alpha.11 4877a06 from pinned source and compared its 1,425-file portable package with clean alpha.12 on persistent Chromium profiles. Synthetic lessons, mock/no provider credentials and isolated Redis were used; no paid calls or deployment.')
+    else:
+        body(doc,'Tests use mock responses or no provider credentials. The Redis service is isolated. The recovery rehearsal uses synthetic lesson records and two independent extractions of the same candidate, plus a fresh browser profile. No paid AI call, public deployment, real learner record or physical-device approval is part of these checks.')
     doc.add_page_break()
     heading(doc,'Results')
     table(doc,['Engineering gate','Evidence','Result'],[
       ['Node application and LDC',f"{c['nodeRegressions']}/{c['nodeRegressions']} regressions",'PASS'],
-      ['Python contracts',f"{c['pythonRegressions']}/{c['pythonRegressions']} tests",'PASS'],
+      ['Python contracts',f"{c['pythonRegressions']}/{c['pythonRegressions']} (13 runtime + 5 handoff)" if compatible else f"{c['pythonRegressions']}/{c['pythonRegressions']} tests",'PASS'],
       ['Redis admission',f"{c['redisIntegration']}/{c['redisIntegration']} integration tests",'PASS'],
       ['Production dependency audit','0 vulnerabilities reported at run time','PASS'],
       ['Type checking / lint / build','Locked exact-source Linux build','PASS'],
       ['Linux candidate',f"{c['linux']['verifiedFiles']:,} inventoried files; HTTP, signed mock network, browser",'PASS'],
       ['Windows candidate',f"{c['windows']['verifiedFiles']:,} inventoried files; HTTP/assets, shutdown",'PASS'],
       ['Extracted integrity','Offline check and startup refusal after corruption; post-use check','PASS'],
-      ['Browser recovery','Profile persistence, fallback, import, duplicate/conflict preservation','PASS']
+      ['Browser recovery','Distinct-version upgrade, preview/cancel, schema refusal, reverse restore and rollback' if compatible else 'Profile persistence, fallback, import, duplicate/conflict preservation','PASS']
     ],[2.12,3.82,.90],center=(2,))
     sub(doc,'Candidate artifacts')
     table(doc,['Artifact','ID','Outer archive SHA-256'],[
@@ -169,15 +182,18 @@ def report(c,out):
     doc.add_page_break()
     heading(doc,'Discussion')
     body(doc,'The results support controlled local engineering use of the exact candidate. The integrity verifier detects changes to inventoried files before starting the server, but it does not provide digital signature validation or anti-malware scanning. Browser-origin storage remains unencrypted; backups must be kept private. The signed gateway and Redis admission path were validated in an isolated environment, not an operational public network.')
-    body(doc,'The local workspace could not run Chromium because of runtime restrictions. Hosted Chromium completed both browser acceptance and the recovery rehearsal. The rehearsal does not establish cross-version schema migration or use on the intended physical Windows PC. The independent Word-package checks validate document structure, not actual native Microsoft Word layout.')
+    if compatible:
+        body(doc,'Initial run 46417153563 failed because the test awaited a permanent Next.js route announcer. The locator was scoped to the application alert; exact-source run 46417660589 passed all gates. The old and new packages preserved existing data, supported preview and cancel, refused a future schema, restored both ways and passed integrity again. Schema 1 was retained, not converted. These results do not establish physical Windows or native Word acceptance.')
+    else:
+        body(doc,'The local workspace could not run Chromium because of runtime restrictions. Hosted Chromium completed both browser acceptance and the recovery rehearsal. The rehearsal does not establish cross-version schema migration or use on the intended physical Windows PC. The independent Word-package checks validate document structure, not actual native Microsoft Word layout.')
     heading(doc,'Acceptance matrix')
     table(doc,['Remaining gate','Status'],[
-      ('Physical Windows operator use','NOT RUN'),('Native Microsoft Word layout','NOT RUN'),('Cross-version migration','NOT RUN'),('Live AI provider and billing','NOT RUN'),('Production gateway/login, TLS, Redis operational durability, monitoring and spending controls','NOT RUN')
+      ('Physical Windows operator use','NOT RUN'),('Native Microsoft Word layout','NOT RUN'),*([] if compatible else [('Cross-version migration','NOT RUN')]),('Live AI provider and billing','NOT RUN'),('Production gateway/login, TLS, Redis operational durability, monitoring and spending controls','NOT RUN')
     ],[5.36,1.48],center=(1,))
     heading(doc,'Conclusion and continuation')
     body(doc,'Preserve the exact candidate folders and verified source. Keep protected main unchanged. Use the operator manual and recovery procedures, and reconcile all applicable manual acceptance evidence before any promotion. Live provider access and public deployment require authorization. The existing scheduled development workflow can continue source-level verification without routine operator intervention.')
     sub(doc,'Evidence')
-    body(doc,'GitHub Actions run '+str(c['runId'])+' (Linux job '+str(c['linux']['jobId'])+'; Windows job '+str(c['windows']['jobId'])+'). Repository docs/evidence/operator-recovery-local-2026-11-30.md records supplemental local LDC and package verification.')
+    body(doc,'GitHub Actions run '+str(c['runId'])+' (Linux job '+str(c['linux']['jobId'])+'; Windows job '+str(c['windows']['jobId'])+'). Repository '+('docs/evidence/alpha12-compatibility-local-2026-11-30.md' if compatible else 'docs/evidence/operator-recovery-local-2026-11-30.md')+' records supplemental local LDC and package verification.')
     doc.save(out/'TeachMate-AI-Engineering-Report.docx')
 
 if __name__=='__main__':
