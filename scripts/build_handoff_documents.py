@@ -98,6 +98,7 @@ def manual(c,out):
     rubric=bool(c.get('rubricCreator'))
     blank_toolkit=bool(c.get('blankToolkit'))
     manual_lesson=bool(c.get('manualLessonPlanner'))
+    diagnostic_progress=bool(c.get('diagnosticProgress'))
     doc=style_doc('TeachMate AI  |  Operator manual')
     title(doc,'TeachMate AI Operator Manual',f"Engineering candidate {c['version']}  |  Source {c['sourceCommit'][:7]}  |  {display_date(c)}")
     body(doc,"TeachMate AI prepares editable lesson plans, assessments, worksheets, reviewers"+(" and rubrics" if rubric else "")+" for Grades 4–6. This manual explains safe local operation, classroom review and recovery. This candidate has passed hosted engineering tests; it is not a promoted production release.")
@@ -138,6 +139,9 @@ def manual(c,out):
         sub(doc,'Worksheet Maker and Reviewer Maker')
         body(doc,'Choose Create Worksheet or Create Reviewer. Complete the shared fields and Activity count or Concept count (1–50), then generate. Carefully check and edit the activities, expected answers, concepts or explanations. Check the applicable review box before exporting Word. Worksheets offer student and teacher copies; reviewers offer a reviewer Word copy.')
         body(doc,'Only saved lessons are stored in Lesson Library. Export quiz, worksheet and reviewer drafts before leaving their pages. Review Word layout before printing, especially student and teacher copies.')
+    if diagnostic_progress:
+        sub(doc,'Diagnostic progress from a source checkout')
+        body(doc,'With locked development dependencies installed, run node ldc/gate.cjs targeted or full. The terminal prints the session ID and local progress.html path before checks begin. Open that file in a browser. It refreshes every second during the gate, shows each actual check state and support ZIP result, and stops refreshing when final reporting finishes. A stale page is not a heartbeat. Verify the completed manifest and support archive separately; no server or raw logs are added. This development tool is not included in the portable runtime.')
     if rubric:
         doc.add_page_break()
         heading(doc,'4  Rubric Creator')
@@ -178,6 +182,7 @@ def report(c,out):
     rubric=bool(c.get('rubricCreator'))
     blank_toolkit=bool(c.get('blankToolkit'))
     manual_lesson=bool(c.get('manualLessonPlanner'))
+    diagnostic_progress=bool(c.get('diagnosticProgress'))
     def split_hash(value): return value[:32]+'\n'+value[32:]
     doc=style_doc('TeachMate AI  |  Engineering report')
     title(doc,'TeachMate AI Engineering Report',f"IMRAD  |  Engineering candidate {c['version']}  |  {display_date(c)}")
@@ -186,7 +191,9 @@ def report(c,out):
       ['Source commit',c['sourceCommit']],['Source tree',c['sourceTree']],['Protected main',c['protectedMain']],['GitHub run',str(c['runId'])],['Candidate status','ENGINEERING PASS / NOT PROMOTED']
     ],[1.62,5.22])
     heading(doc,'Introduction')
-    if manual_lesson:
+    if diagnostic_progress:
+        body(doc,'TeachMate AI is a local-first classroom preparation application. Alpha.16 adds a browser-readable provisional diagnostic view driven by actual LDC gate transitions, with automatic refresh and final archive status. It preserves the existing verified manifest and support ZIP boundaries, and the prior manual ILAW/DLL and assessment workflows.')
+    elif manual_lesson:
         body(doc,'TeachMate AI is a local-first classroom preparation application. Alpha.15 extends key-free authoring to editable ILAW and DLL lesson plans, with required-section validation, list editing, explicit browser-library persistence, stable record identity and direct A4 Word and HTML export. The prior assessment and rubric toolkit and storage/backup schema 1 remain intact.')
     elif blank_toolkit:
         body(doc,'TeachMate AI is a local-first application for classroom material preparation. Alpha.14 extends key-free authoring to quizzes, worksheets and reviewers, with editable drafts, explicit correct answers, validation, review and localized student/teacher exports. Existing rubric creation and Lesson Library storage and backup schema 1 remain intact.')
@@ -212,7 +219,7 @@ def report(c,out):
       ['Windows candidate',f"{c['windows']['verifiedFiles']:,} inventoried files; HTTP/assets, shutdown",'PASS'],
       ['Extracted integrity','Offline check and startup refusal after corruption; post-use check','PASS'],
       ['Browser recovery','Distinct-version upgrade, preview/cancel, schema refusal, reverse restore and rollback' if compatible else 'Profile persistence, fallback, import, duplicate/conflict preservation','PASS'],
-      *([['Manual lesson and toolkit','Disconnected loaded-page ILAW/DLL, validation, list editing, save/update, direct exports; prior toolkit regression','PASS']] if manual_lesson else [['Manual toolkit','Actual offline Chromium blank quiz, worksheet and reviewer; edit, review, localized exports and rubric regression','PASS']] if blank_toolkit else [['Rubric workflow','Blank and mock AI draft; scoring, review, localized Word and mobile','PASS']] if rubric else [])
+      *([['Local diagnostic progress','Actual Chromium file refresh, final stop; existing manual lesson and toolkit regressions','PASS']] if diagnostic_progress else [['Manual lesson and toolkit','Disconnected loaded-page ILAW/DLL, validation, list editing, save/update, direct exports; prior toolkit regression','PASS']] if manual_lesson else [['Manual toolkit','Actual offline Chromium blank quiz, worksheet and reviewer; edit, review, localized exports and rubric regression','PASS']] if blank_toolkit else [['Rubric workflow','Blank and mock AI draft; scoring, review, localized Word and mobile','PASS']] if rubric else [])
     ],[2.12,3.82,.90],center=(2,))
     sub(doc,'Candidate artifacts')
     table(doc,['Artifact','ID','Outer archive SHA-256'],[
@@ -225,7 +232,9 @@ def report(c,out):
     heading(doc,'Discussion')
     body(doc,'The results support controlled local engineering use of the exact candidate. The integrity verifier detects changes to inventoried files before starting the server, but it does not provide digital signature validation or anti-malware scanning. Browser-origin storage remains unencrypted; backups must be kept private. The signed gateway and Redis admission path were validated in an isolated environment, not an operational public network.')
     if compatible:
-        if manual_lesson:
+        if diagnostic_progress:
+            body(doc,'Run 46444362175 passed the new diagnostic progress tests and real Chromium file refresh without reload, final stop and responsive layout. The full local gate advanced through actual check completion and archive creation; the support ZIP contains only the allowlisted events and checksum. No raw logs or listener added. Prior offline planner, toolkit and distinct alpha.11 to alpha.16 rollback with schema 1 passed. A provisional view is not a heartbeat, native Word or physical device acceptance.')
+        elif manual_lesson:
             body(doc,'Run 46437010413 passed on the first candidate. Actual Chromium with networking disabled tested manual ILAW and DLL creation, required sections, objective/material lists, cancellation, direct exports, 320px layout, explicit save and stable ID/createdAt on update. No generation requests or storage writes before explicit save. Prior toolkit and mock generation workflows passed. Alpha.11 to alpha.15 upgrade, rollback and reverse restore passed with schema 1 unchanged. This does not establish official curriculum template compliance, offline installation, physical device acceptance or native Word layout.')
         elif blank_toolkit:
             body(doc,'Run 46431555566 passed on the first candidate. Hosted Chromium tested loaded pages with networking disabled: blank quiz, worksheet and reviewer creation, explicit answer selection, validation, review reset and localized Word/text downloads with student/teacher answer isolation. No generation requests or browser storage writes occurred in the manual flows. Existing mock AI and rubric workflows passed. Actual alpha.11 to alpha.14 upgrade, rollback and reverse restores retained schema 1. These tests do not establish full offline installation, physical Windows use, native Word layout or curriculum suitability.')
