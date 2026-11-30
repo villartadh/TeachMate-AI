@@ -17,4 +17,21 @@ Engineering provenance is recorded in alpha14-hosted-2026-11-30.md.
 - Handoff ZIP: eight files including inventory manifest.
   SHA-256 1dd9ee97c14dde9596a7392d8890b953c01eba67ddac41fa1d3001bd812519b1.
 - No runtime changes, provider call, deployment, promotion or automation change.
-  Standalone hosted handoff verification pending.
+  Standalone hosted handoff verification completed.
+
+## Standalone hosted publication
+
+- Documentation commit 1cdc5788cc583dd010d8dc864d06d96eb4c3469d, tree
+  7beeeb5a6a3f8ef6e1a71fdb2bbc5a1a0aa9d054.
+- [Run 46434004551](https://github.com/villartadh/TeachMate-AI/actions/runs/46434004551),
+  job 141900998497, all nine steps success. Exact prior engineering run,
+  successful jobs, cross-version check and available runtime provenance
+  verified before packaging. No runtime engineering workflow triggered.
+- [Source artifact 15386142144](https://github.com/villartadh/TeachMate-AI/actions/runs/46434004551/artifacts/15386142144)
+  outer SHA-256 24322ab7aa61ad39f7b96260a2a3c6125a3cea1c4b70e94148264bb85270b05c.
+- [Handoff artifact 15386496988](https://github.com/villartadh/TeachMate-AI/actions/runs/46434004551/artifacts/15386496988)
+  outer SHA-256 d44069db1f618d0057b0dfdc1586beb7a1a4ece9e26ea0152d36b5bcba3b531a.
+- Independently downloaded both hosted artifacts, verified outer checksums,
+  inner sidecars, Git blob inventory, and byte-for-byte equality with local
+  source and handoff archives. Retention metadata expires 2026-12-14.
+- Protected main 8d07ba3703d4ef7dcb942f57d36e2cb189dec51d unchanged.
