@@ -1,2 +1,2 @@
-# Reviewer foundation
-Run 46347192140 at e03e8a75a0b755a38811ec1eb0e465ef3fd8d949 passed 73 Node + four Python tests and worksheet browser editing/review/Word exports. Added reviewer structured schema (title, overview, concept/explanation pairs), handler, seven regression tests and real HTTP checks. New CI pending. Main unchanged. No paid calls.
+# Reviewer teacher workflow
+Run 46347466492 at f1772e33befee40f4925babbf529c288dcef8b57 passed 80 Node + four Python regressions and reviewer HTTP checks. Added reviewer dashboard link, editor, review gate, Word export and browser acceptance. New CI pending. Main unchanged; no paid calls.

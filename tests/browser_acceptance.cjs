@@ -67,5 +67,14 @@ const assert=require('node:assert/strict');
  const wt=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();assert.ok(fs.readFileSync(await (await wt).path()).includes(Buffer.from('Bata at guro')));
  await page.getByLabel('Expected answer').fill('');assert.equal(await page.getByRole('button',{name:'Download teacher Word'}).isEnabled(),false);
  console.log('PASS worksheet editing, review and Word exports');
+ await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Reviewer'}).click();
+ await page.getByLabel('Topic',{exact:true}).fill('Pangngalan');await page.getByLabel('Learning competency').fill('Identify nouns');await page.getByLabel('Concept count').fill('1');
+ await page.route('**/api/generate-reviewer',route=>route.fulfill({json:{success:true,reviewer:{title:'Reviewer',overview:'Mga pangngalan',items:[{concept:'Pangngalan',explanation:'Ngalan ng tao.'}]}}}));
+ await page.getByRole('button',{name:'Generate reviewer'}).click();await page.getByRole('heading',{name:'Review reviewer'}).waitFor();
+ await page.getByLabel('Explanation',{exact:true}).fill('Ngalan ng tao, bagay o lugar.');
+ assert.equal(await page.getByRole('button',{name:'Download reviewer Word'}).isEnabled(),false);await page.getByRole('checkbox').check();
+ const rv=page.waitForEvent('download');await page.getByRole('button',{name:'Download reviewer Word'}).click();assert.ok(fs.readFileSync(await (await rv).path()).includes(Buffer.from('Ngalan ng tao, bagay o lugar.')));
+ await page.getByLabel('Explanation',{exact:true}).fill('');assert.equal(await page.getByRole('button',{name:'Download reviewer Word'}).isEnabled(),false);
+ console.log('PASS reviewer editing, review and Word export');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

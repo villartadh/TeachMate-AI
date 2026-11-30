@@ -125,9 +125,7 @@ export default function Home() {
               Turn learning materials into study reviewers.
             </p>
 
-            <button className="mt-6 w-full rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
-              Create Reviewer
-            </button>
+            <Link href="/reviewer" className="mt-6 block w-full rounded-lg bg-blue-600 px-4 py-2 text-center text-white hover:bg-blue-700">Create Reviewer</Link>
 
           </div>
 
