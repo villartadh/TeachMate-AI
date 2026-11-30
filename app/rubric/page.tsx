@@ -60,13 +60,13 @@ export default function RubricPage(){
    <p className="my-3 text-sm text-slate-600">Four points is the highest level and one point is the lowest. Each criterion has equal weight. Edit the labels and descriptions below; Word export includes blank scoring fields.</p>
    <fieldset disabled={busy} className="min-w-0 space-y-4">
     <label className="block">Rubric title<input maxLength={160} className={field} value={draft.title} onChange={e=>edit({...draft,title:e.target.value})}/></label>
-    <label className="block">Scoring instructions<textarea maxLength={600} className={field} value={draft.instructions} onChange={e=>edit({...draft,instructions:e.target.value})}/></label>
+    <label className="block">Scoring instructions<textarea aria-label="Scoring instructions" maxLength={600} className={field} value={draft.instructions} onChange={e=>edit({...draft,instructions:e.target.value})}/></label>
     <fieldset className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2"><legend className="font-semibold">Performance levels</legend>
      {RUBRIC_SCORES.map((score,j)=><label className="block" key={score}>Level {score} label<input maxLength={40} className={field} value={draft.levels[j]} onChange={e=>edit({...draft,levels:draft.levels.map((value,k)=>k===j?e.target.value:value)})}/></label>)}
     </fieldset>
     {draft.criteria.map((row,i)=><fieldset key={i} className="min-w-0 space-y-3 rounded-lg border border-slate-300 p-3"><legend className="px-1 font-semibold">Criterion {i+1}</legend>
      <label className="block">Criterion {i+1} name<input maxLength={120} className={field} value={row.name} onChange={e=>edit({...draft,criteria:draft.criteria.map((v,k)=>k===i?{...v,name:e.target.value}:v)})}/></label>
-     <div className="grid min-w-0 gap-3 sm:grid-cols-2">{RUBRIC_SCORES.map((score,j)=><label className="block" key={score}>Criterion {i+1} descriptor ({score} points)<textarea maxLength={300} rows={3} className={field} value={row.descriptors[j]} onChange={e=>edit({...draft,criteria:draft.criteria.map((v,k)=>k===i?{...v,descriptors:v.descriptors.map((d,l)=>l===j?e.target.value:d)}:v)})}/></label>)}</div>
+     <div className="grid min-w-0 gap-3 sm:grid-cols-2">{RUBRIC_SCORES.map((score,j)=><label className="block" key={score}>Criterion {i+1} descriptor ({score} points)<textarea aria-label={`Criterion ${i+1} descriptor (${score} points)`} maxLength={300} rows={3} className={field} value={row.descriptors[j]} onChange={e=>edit({...draft,criteria:draft.criteria.map((v,k)=>k===i?{...v,descriptors:v.descriptors.map((d,l)=>l===j?e.target.value:d)}:v)})}/></label>)}</div>
     </fieldset>)}
    </fieldset>
    {!valid&&<p role="alert" className="mt-3 text-red-700">Complete every field. Criteria, level labels and each criterion’s four descriptors must be distinct.</p>}

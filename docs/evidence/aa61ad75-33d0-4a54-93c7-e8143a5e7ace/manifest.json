@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "aa61ad75-33d0-4a54-93c7-e8143a5e7ace",
+  "project": "TeachMate AI",
+  "version": "0.1.0-alpha.13",
+  "mode": "full",
+  "createdAt": "2026-11-30T13:14:25.879Z",
+  "results": [
+    {
+      "name": "api-regression",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 2570
+    },
+    {
+      "name": "ldc-regression",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 213
+    },
+    {
+      "name": "typecheck",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 3719
+    },
+    {
+      "name": "lint",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 3671
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "exitCode": 0,
+      "durationMs": 6097
+    }
+  ],
+  "manualAcceptance": "NOT_RUN",
+  "liveProvider": "NOT_RUN"
+}
