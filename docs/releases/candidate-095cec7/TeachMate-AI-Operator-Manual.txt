@@ -1,0 +1,26 @@
+# TeachMate AI Operator Manual
+Engineering-tested local application; not a promoted production release. Use synthetic teaching examples until the applicable human acceptance checks are complete.
+## 1  Install and start
+Download the matching Windows x64 or Linux x64 artifact from GitHub Actions run 46524887095. Retain the ZIP and its SHA-256 sidecar. Check the portable ZIP against the sidecar, then extract to a fresh folder. Do not overwrite a previous verified installation.
+Install Node.js 22 LTS if missing. No npm install is required for the portable runtime. On Windows, run VERIFY-TEACHMATE.cmd and then START-TEACHMATE.cmd. On Linux, run sh start-teachmate.sh --verify and then sh start-teachmate.sh.
+Open http://127.0.0.1:3100 after startup. Use the same browser profile and address for saved lessons. Keep the terminal open; stop the application with Ctrl+C. If verification fails, re-extract a trusted ZIP instead of modifying the manifest.
+## 2  Work manually or with AI
+All five teaching tools support blank manual authoring without an API key. AI generation requires a configured provider and may incur charges. Do not enable paid services or public network access without an approved budget and deployment review.
+If approved, keep OPENAI_API_KEY in a private .env.local beside start.cjs; never share it, copy it into evidence, or enter it in a teaching field. Do not use actual learner identifiers in prompts or shared files. Loaded-page offline authoring is supported; offline installation or navigation is not guaranteed.
+[[PAGE]]
+## 3  Create and export materials
+Lesson Planner: choose grade, subject, topic, competency and ILAW or DLL. Create a blank lesson or use authorized AI generation. Complete all sections and add objectives and materials as needed. Save Changes commits edits to the open plan; Save to Lesson Library persists it. Reopen a saved lesson and use Update saved lesson to retain the saved identity. Export Word or printable HTML.
+Quiz Maker: fill class details and question count (1–50). Create a blank quiz or generate an assessment. Fill distinct choices and explicitly select each correct answer. Save edits, review and download student or teacher text or Word copies. The student copy omits the answer key.
+Worksheet Maker: enter class details and activity count (1–50); create a blank worksheet or generate one. Complete title, instructions, activities and expected answers. Review and export student or teacher Word. Reviewer Maker: complete title, overview and each concept/explanation; review and export Word.
+Rubric Creator: enter the performance task and 2–8 criteria. Fill four distinct level labels, distinct criteria and each criterion’s four distinct descriptors. Review the equal-weight scale (1–4 points per criterion), then download Word. Editing invalidates review.
+Check all materials for curriculum alignment, accuracy, language and layout before classroom use. Only saved lessons persist in the Lesson Library; other drafts are temporary.
+## 4  Prevent draft loss
+Confirm replacement only when it is safe to discard the current work. A failed AI replacement retains the prior draft and review state. Dashboard departure and browser reload/close warnings provide best-effort protection. They are not autosave; browsers may suppress warnings, especially on mobile. Export or save before navigating away.
+[[PAGE]]
+## 5  Backup and recovery
+In Lesson Library, choose Load saved lessons, then Download backup. The readable JSON contains lesson content; store it privately outside program folders. Before updating, stop the old application, retain its verified folder, extract the new version beside it and use the same address and browser profile.
+If startup or integrity verification fails, stop the new version and use the previous verified folder. Do not clear browser data. In a fresh profile, import a reviewed backup; the preview shows new and already-saved IDs. Import adds missing records without overwriting saved IDs. Unsupported schemas are refused.
+If a port change is necessary, export and import the backup because browser storage is origin-specific. Quiz, worksheet, reviewer and rubric drafts are not included in lesson backups.
+## 6  Operator acceptance
+Use synthetic material to check physical Windows startup, screen readability, manual authoring, export and shutdown. Open each exported DOCX in native Microsoft Word and inspect A4 layout and answer separation. Have a teacher verify curriculum and scoring suitability. Record only observations actually made; do not infer human acceptance from CI.
+Source developers can run node ldc/gate.cjs targeted or full. Open the printed progress.html path to observe gate updates. Completed evidence manifests and support ZIPs remain authoritative. The separate operator observation recorder is not an acceptance decision. No paid provider calls or public deployment are required for local testing.

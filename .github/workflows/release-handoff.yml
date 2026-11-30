@@ -4,6 +4,7 @@ on:
     branches: [dev/dependency-recovery, develop]
     paths:
       - 'docs/releases/HANDOFF_CANDIDATE'
+      - 'docs/releases/HANDOFF_PENDING'
       - 'docs/releases/candidate-*/**'
       - 'scripts/build_handoff_documents.py'
       - 'scripts/package_handoff.py'
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   release-handoff:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +37,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          selected="$(cat docs/releases/HANDOFF_CANDIDATE)"
+          selector=docs/releases/HANDOFF_CANDIDATE
+          if [ -f docs/releases/HANDOFF_PENDING ]; then selector=docs/releases/HANDOFF_PENDING; fi
+          selected="$(cat "$selector")"
           [[ "$selected" =~ ^candidate-[0-9a-f]{7}$ ]]
           candidate="docs/releases/$selected"
           candidate_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sourceCommit"])' "$candidate/candidate.json")"
@@ -45,9 +48,22 @@ jobs:
           python3 scripts/verify_candidate_ci.py --candidate "$candidate"
           echo "path=$candidate" >> "$GITHUB_OUTPUT"
           echo "short=${candidate_sha:0:7}" >> "$GITHUB_OUTPUT"
-      - name: Build and verify pinned source and handoff archives
+      - name: Prepare candidate documents
+        id: documents
         env:
           CANDIDATE: ${{ steps.candidate.outputs.path }}
+        run: |
+          prepared="$CANDIDATE"
+          if [ -f "$CANDIDATE/render_documents.py" ]; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y python3-docx libreoffice-writer fonts-liberation poppler-utils
+            prepared="$RUNNER_TEMP/teachmate-prepared-documents"
+            /usr/bin/python3 "$CANDIDATE/render_documents.py" "$CANDIDATE" "$prepared"
+          fi
+          echo "path=$prepared" >> "$GITHUB_OUTPUT"
+      - name: Build and verify pinned source and handoff archives
+        env:
+          CANDIDATE: ${{ steps.documents.outputs.path }}
         run: |
           output="$RUNNER_TEMP/teachmate-handoff"
           python3 scripts/package_handoff.py build --candidate "$CANDIDATE" --output "$output"
