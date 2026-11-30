@@ -1,2 +1,2 @@
-# Printable export candidate
-Saved lessons can request an HTML download. Browser print/save as PDF is a manual action after opening the file. Three tests authored and added to existing gate; NOT RUN. Native DOCX/PDF, browser acceptance and official template conformity pending.
+# Printable export regression evidence
+Direct Node 22.16.0 execution in recovered local workspace using global TypeScript: 49 tests, 49 passed, 0 failed, 0 skipped, 993.47794 ms. Export source and test blob hashes matched repository. All three export regression cases passed. Other workspace files not independently hash-verified in this cycle. Browser download, print, full build and native DOCX/PDF remain unverified. No promotion.
