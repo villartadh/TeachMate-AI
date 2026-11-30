@@ -1,2 +1,2 @@
-# Document export candidate
-Dependency-free standalone HTML renderer, A4 print stylesheet, all twelve lesson fields and original metadata, HTML escaping for user/provider content. HTML is not DOCX or PDF. UI integration, regression execution and actual print verification pending. No claim of official DepEd template conformity.
+# Printable export candidate
+Saved lessons can request an HTML download. Browser print/save as PDF is a manual action after opening the file. Three tests authored and added to existing gate; NOT RUN. Native DOCX/PDF, browser acceptance and official template conformity pending.
