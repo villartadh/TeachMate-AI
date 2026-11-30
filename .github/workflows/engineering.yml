@@ -58,9 +58,9 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           python3 tests/http_acceptance.py
-      - name: Capture installed Next.js route documentation
+      - name: Capture installed Next.js client component guidance
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
-          guide=$(find node_modules/next/dist/docs -type f -iname '*route-handler*' | head -n 1)
-          if [ -z "$guide" ]; then echo "Route handler guide not found"; exit 1; fi
+          guide=$(find node_modules/next/dist/docs -type f -iname '*server-and-client-components*' | head -n 1)
+          test -n "$guide"
           cat "$guide"

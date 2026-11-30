@@ -31,3 +31,14 @@ except urllib.error.HTTPError as error:
     print("PASS invalid request rejected")
 else:
     raise AssertionError("Invalid request unexpectedly succeeded")
+
+for payload, expected in [({}, 400), ({"gradeLevel":"Grade 5","subject":"Filipino","topic":"Pangngalan","competency":"Identify nouns","count":10,"language":"Filipino"},503)]:
+    request = urllib.request.Request(BASE + "/api/generate-assessment", data=json.dumps(payload).encode(), headers={"Content-Type":"application/json"}, method="POST")
+    try:
+        urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        assert error.code == expected, error.code
+        assert json.loads(error.read()).get("success") is False
+        print("PASS assessment API", expected)
+    else:
+        raise AssertionError("Unexpected assessment success without credentials")

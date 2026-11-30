@@ -1,2 +1,2 @@
-# Assessment HTTP handler
-Hosted run 46339062993 passed at 75f3888e75522aab0ddc5927d2f57fd4d7f743d5. Added framework-independent HTTP handler and five tests; capture installed Next route guide in CI to comply with AGENTS.md. New CI pending. Main unchanged; no live provider calls or promotion.
+# Assessment API integration
+Hosted run 46339237555 passed at 061a139ba71d804b482ea424c63bceb4d454822b: 66 Node and 4 Python tests, types, lint, build, HTTP. Reviewed installed route guide from CI logs. Added assessment POST route using existing provider model convention and optional server-side model override, plus production HTTP checks for invalid request and absent credentials. New CI pending. Next client interface after installed client guide review. No paid calls or promotion.
