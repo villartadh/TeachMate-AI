@@ -21,6 +21,18 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for(let i=0;i<60;i++){try{if((await page.request.get('http://127.0.0.1:3100')).ok())break;}catch{}await new Promise(r=>setTimeout(r,1000));}
  await page.goto('http://127.0.0.1:3100');
  assert.equal(await page.title(),'TeachMate AI');
+ // Verify real browser-to-server origin handling before any mock provider routes.
+ // Invalid input cannot trigger a paid provider call.
+ const boundary=await page.evaluate(async()=>{
+  const results=[];
+  for(const module of ['lesson','assessment','worksheet','reviewer']){
+   const reply=await fetch('/api/generate-'+module,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   results.push({module,status:reply.status,success:(await reply.json()).success});
+  }
+  return results;
+ });
+ assert.deepEqual(boundary,['lesson','assessment','worksheet','reviewer'].map(module=>({module,status:400,success:false})));
+ console.log('PASS real browser loopback API boundary');
  assert.ok(await page.getByRole('link',{name:'Lesson Library',exact:true}).isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  await page.getByRole('link',{name:'Create Quiz'}).click();

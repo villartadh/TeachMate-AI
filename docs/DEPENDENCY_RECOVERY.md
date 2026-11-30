@@ -7,3 +7,6 @@ Use Node 22 LTS and the committed package-lock.json. In a disposable checkout, r
 Prior handoff reports uncached zod-validation-error@4.0.2 and DNS failure. Current cycle: repository comparison PASS; clean install, typecheck, lint, build and browser acceptance NOT RUN. A registry-enabled execution environment is required. No new runtime certification.
 
 GitHub-hosted CI may be used only within authorized free capacity; do not enable paid runners or overage billing. If unavailable, use an authorized local dependency cache or execution environment. Preserve main and record evidence before promotion.
+
+## Verified recovery — 2026-11-30
+Hosted run 46384288693 for a1ff75210f4bbacb70e468806dcf1a0ca5dd6f46 completed successfully, including locked dependency install, production audit, application and LDC regressions, independent DOCX package validation, typecheck, lint, production build, HTTP and browser acceptance. The current cloud session also completed npm ping and npm ci (Node v24.22.3, npm 11.19.1; supplemental, not the Node 22 acceptance standard). The lockfile stayed at SHA-256 caad30d593c672182fed80f346d15f614640c86ad952ff70bcfb4661c595ecb1. No credentials or live generation used. Subsequent candidate changes require their own CI.

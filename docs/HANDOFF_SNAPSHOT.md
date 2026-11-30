@@ -1,2 +1,5 @@
-# Local deployment boundary
-Run 46377564159 at 8972609 passed network-mode fail-closed guard. Default npm dev/start now bind to loopback. CI pending. Network authentication and distributed limits remain outstanding; no public deployment. Main unchanged.
+# Local deployment boundary and LDC coverage
+
+Protected alpha.11: main at 8d07ba3703d4ef7dcb942f57d36e2cb189dec51d. Previous development head a1ff75210f4bbacb70e468806dcf1a0ca5dd6f46 passed hosted engineering run 46384288693 (locked install, audit, regressions, independent DOCX, typecheck, lint, build, production HTTP and browser acceptance). Local registry recovery also verified on this cycle.
+
+This candidate validates loopback request authorities, rejects public and forwarded hostnames, and compares browser Origin with validated Host to avoid Next's internal localhost normalization rejecting genuine 127.0.0.1 requests. All four generation routes share the guard. The LDC now discovers every application/LDC CommonJS regression suite; monitor/evidence step names are unchanged. No paid calls or public deployment. Network generation remains fail-closed; real authenticated network deployment and distributed quotas require a separate verified boundary. Main unmodified. Candidate hosted CI pending.

@@ -39,3 +39,37 @@ test('cross-origin generation rejected before provider',async()=>{for(const head
 test('same-origin request reaches validation',async()=>{const r=await route.POST(new Request('http://localhost/api/generate-lesson',{method:'POST',body:'{}',headers:{origin:'http://localhost'}}));assert.equal(r.status,400);});
 
 test('network mode fails closed before reading generation body',async()=>{const guard=load('lib/request-limit.ts',{}, {TEACHMATE_NETWORK_MODE:'1'});const r=await guard.boundedGenerationRequest(new Request('http://localhost',{method:'POST',body:'{}'}));assert.equal(r.status,503);});
+
+test('local request guard rejects DNS rebinding and untrusted forwarded hosts',async()=>{
+ for(const [url,headers] of [
+  ['http://untrusted.example:3100',{origin:'http://untrusted.example:3100'}],
+  ['http://localhost:3100',{host:'untrusted.example:3100'}],
+  ['http://localhost:3100',{'x-forwarded-host':'untrusted.example'}],
+  ['http://localhost:3100',{host:'localhost:3100, untrusted.example'}],
+  ['http://localhost:3100',{host:'localhost@untrusted.example'}],
+  ['http://localhost:3100',{host:'localhost:65536'}],
+  ['http://localhost:3100',{host:'127.0.0.1.untrusted.example'}]
+ ]){
+  const stream=new ReadableStream();
+  const req=new Request(url,{method:'POST',headers,body:stream,duplex:'half'});
+  const r=await limit.boundedGenerationRequest(req);
+  assert.equal(r.status,403,url+' '+JSON.stringify(headers));
+  assert.equal(req.bodyUsed,false);
+  assert.equal(stream.locked,false);
+ }
+});
+test('local request guard permits explicit loopback authorities',async()=>{
+ for(const host of ['localhost:3100','127.0.0.1:3100','[::1]:3100']){
+  const result=await limit.boundedGenerationRequest(new Request('http://'+host,{method:'POST',body:'{}',headers:{host,origin:'http://'+host}}));
+  assert.equal(await result.text(),'{}');
+ }
+});
+
+test('local origin validation uses the validated browser Host rather than normalized internal URL',async()=>{
+ const base='http://localhost:3100';
+ const host='127.0.0.1:3100';
+ const ok=await limit.boundedGenerationRequest(new Request(base,{method:'POST',body:'{}',headers:{host,origin:'http://'+host}}));
+ assert.equal(await ok.text(),'{}');
+ const denied=await limit.boundedGenerationRequest(new Request(base,{method:'POST',body:'{}',headers:{host,origin:base}}));
+ assert.equal(denied.status,403);
+});

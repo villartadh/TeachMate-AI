@@ -4,3 +4,5 @@ Local-first development only; do not expose generation routes publicly with a fu
 Set TEACHMATE_NETWORK_MODE=1 for network deployment preparation: generation fails closed until a real authenticated deployment boundary is implemented. This opt-in flag is not automatic network exposure detection. Local operation must bind to loopback; do not expose the local-mode server to untrusted networks.
 
 Default npm dev/start commands bind to 127.0.0.1. Explicit hostname overrides, direct Next CLI invocations and proxies can change exposure. Network mode remains disabled for generation; public deployment is not approved.
+
+Local generation rejects non-loopback request authorities (including Host and X-Forwarded-Host), with only localhost, 127.0.0.1 and [::1] permitted, optionally with a valid port. Origin must match the validated browser-facing Host; cross-site requests are rejected. This is defense against public hostname/DNS-rebinding requests, not client authentication or proof that traffic is physically local. Do not expose the loopback service through a proxy or tunnel; network mode remains fail-closed.

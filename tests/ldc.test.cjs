@@ -41,3 +41,12 @@ test('session finalization automatically archives passing gate',()=>sessionFixtu
 test('blocked gate still exports evidence and remains nonzero',()=>sessionFixture((root,m)=>{Object.assign(m.results[0],{status:'BLOCKED',exitCode:null});assert.deepEqual(finalizeSession(root,m),{archiveStatus:'PASS',exitCode:1});assert.ok(fs.existsSync(path.join(root,m.sessionId,'support.zip')))}));
 test('archive failure preserves manifest and prevents success',()=>sessionFixture((root,m)=>{assert.deepEqual(finalizeSession(root,m,()=>{throw Error('private-token')}),{archiveStatus:'FAIL',exitCode:1});assert.equal(readSession(root,m.sessionId).sessionId,m.sessionId)}));
 test('invalid session path rejected before evidence write',()=>sessionFixture((root,m)=>{m.sessionId='../unsafe';assert.throws(()=>finalizeSession(root,m));assert.deepEqual(fs.readdirSync(root),[])}));
+
+test('LDC targeted and full gates include each application and LDC regression suite exactly once',()=>{
+ const root=path.resolve(__dirname,'..');
+ const expected=['tests','ldc'].flatMap(directory=>fs.readdirSync(path.join(root,directory),{withFileTypes:true}).filter(entry=>entry.isFile()&&entry.name.endsWith('.test.cjs')).map(entry=>directory+'/'+entry.name)).sort();
+ for(const mode of ['targeted','full']){
+  const actual=steps(mode).filter(step=>step.name.endsWith('-regression')).flatMap(step=>step.args.slice(1)).sort();
+  assert.deepEqual(actual,expected);
+ }
+});

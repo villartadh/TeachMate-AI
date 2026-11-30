@@ -106,3 +106,27 @@ for module in ["lesson","assessment","worksheet","reviewer"]:
         else:
             raise AssertionError("Cross-origin generation accepted: " + module)
     print("PASS cross-origin rejection", module)
+
+
+# Local mode must not allow a public DNS alias, even when it reaches loopback.
+for module in ["lesson", "assessment", "worksheet", "reviewer"]:
+    for headers in [
+        {"Host": "untrusted.example:3100", "Origin": "http://untrusted.example:3100"},
+        {"Host": "untrusted.example:3100"},
+        {"X-Forwarded-Host": "untrusted.example:3100"},
+    ]:
+        request = urllib.request.Request(BASE + "/api/generate-" + module, data=b"{}", headers=headers, method="POST")
+        try:
+            urllib.request.urlopen(request, timeout=10)
+        except urllib.error.HTTPError as error:
+            assert error.code == 403, (module, headers, error.code)
+        else:
+            raise AssertionError("Host restriction bypassed: " + module)
+    request = urllib.request.Request(BASE + "/api/generate-" + module, data=b"{}", headers={"Origin": BASE}, method="POST")
+    try:
+        urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        assert error.code == 400, (module, error.code)
+    else:
+        raise AssertionError("Invalid loopback request unexpectedly succeeded: " + module)
+    print("PASS local hostname restriction and same-origin validation", module)
