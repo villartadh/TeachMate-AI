@@ -1,5 +1,5 @@
 # Queue
-1. Verify assessment HTTP handler and retrieve installed Next route guide from CI logs.
-2. Wire assessment route and teacher interface; browser mock-provider acceptance.
-3. Worksheet and reviewer tools.
+1. Verify worksheet domain and API, add targeted regression and HTTP checks.
+2. Worksheet teacher interface, editing, review, Word export and browser acceptance.
+3. Reviewer Maker.
 4. Native Word interoperability, live provider acceptance and release gates.

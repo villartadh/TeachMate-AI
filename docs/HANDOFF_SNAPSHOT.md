@@ -1,2 +1,2 @@
-# Desktop lesson browser acceptance
-Run 46340803452 at 615f51a0cf9965c7d0aae05be15e1c005ded2196 passed all gates including assessment Word downloads. Extended browser suite to desktop lesson generation with mock provider, save, library, HTML/Word downloads, backup, duplicate/delete, import and reopen. New CI pending. No live provider calls. Main unchanged. Next verify desktop workflow and advance worksheet generator.
+# Worksheet API foundation
+Run 46341336098 passed at 015d4883b10fe28498083efb3c7681598c01467b. Added short-answer worksheet schema, duplicate validation, provider injection, structured API route and graceful missing credentials. New CI pending; targeted tests and teacher UI next. Main unchanged; no paid calls.
