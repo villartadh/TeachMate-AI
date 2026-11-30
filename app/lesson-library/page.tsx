@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { lessonExportHtml } from "@/lib/lesson-export";
 import { lessonExportDocx } from "@/lib/lesson-docx";
-import { createLessonLibrary, type SavedLesson } from "@/lib/lesson-library";
+import { createLessonLibrary, UnsupportedBackupVersionError, type SavedLesson } from "@/lib/lesson-library";
 
 export default function LessonLibraryPage() {
   const [records,setRecords]=useState<SavedLesson[]>([]);
@@ -48,11 +48,18 @@ export default function LessonLibraryPage() {
     try {
       if(file.size>10_000_000) throw new Error("File too large");
       const raw=await file.text();
-      if(!window.confirm("Import missing lessons? Existing lessons will not be overwritten."))return;
-      const count=createLessonLibrary(window.localStorage).importBackup(raw);
+      const library=createLessonLibrary(window.localStorage);
+      const preview=library.previewBackup(raw);
+      const summary=`Backup contains ${preview.total} lesson(s). ${preview.additions} new; ${preview.existing} already saved (same ID, kept unchanged). Import missing lessons?`;
+      if(!window.confirm(summary)) {setMessage("Import canceled. Existing lessons preserved.");return;}
+      const count=library.importBackup(raw);
       refresh();
       setMessage(count+" lesson(s) imported. Existing lessons preserved.");
-    } catch {setMessage("Unable to import backup. Check the file and available browser storage.");}
+    } catch (error) {
+      setMessage(error instanceof UnsupportedBackupVersionError
+        ? "Unable to import backup. This backup format is newer than this TeachMate version supports. Existing lessons preserved."
+        : "Unable to import backup. Check the file and available browser storage.");
+    }
   }
   function refresh() {
     try {setRecords(createLessonLibrary(window.localStorage).list());setLoaded(true);setMessage("");}
@@ -71,7 +78,7 @@ export default function LessonLibraryPage() {
     <button type="button" onClick={refresh} className="my-4 rounded-lg bg-blue-700 px-4 py-2 text-white">{loaded?"Refresh lessons":"Load saved lessons"}</button>
     <section className="my-4 rounded-xl bg-white p-4">
       <h2 className="font-semibold">Backup and recovery</h2>
-      <p className="text-sm">Backups contain lesson content in readable JSON. Keep them private. Import adds missing lessons only.</p>
+      <p className="text-sm">Backups contain lesson content in readable JSON. Keep them private. Import previews new and already-saved lessons, then adds missing lessons only.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={downloadBackup} className="rounded-lg bg-blue-700 px-4 py-2 text-white">Download backup</button>
         <label className="block">Import backup<input type="file" accept=".json,application/json" className="block max-w-full" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void restoreBackup(file);}}/></label>

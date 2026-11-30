@@ -1,0 +1,33 @@
+# Alpha.12 compatibility candidate — 2026-11-30
+
+Parent bbab26f5d4b29d59b50721e18a13e4efba2ca5fa (handoff CI
+46415648091, all three jobs PASS). Verified old runtime commit
+4877a060982cca3d46ba0193c757ee91d57dacf1, tree
+f51232c653c9dbbccf26afde2784e83a51668a76, version 0.1.0-alpha.11.
+Protected main remains 8d07ba3703d4ef7dcb942f57d36e2cb189dec51d.
+
+Alpha.12 adds read-only preview of backup additions and existing IDs;
+confirmation recalculates missing IDs from current storage. Canceled,
+future-schema, invalid and duplicate-ID imports do not modify existing data.
+Storage key and JSON schema 1 are retained. No dependency change.
+
+Supplemental local Node v24.22.3:
+- Combined Node tests: PASS 113/113 (13 lesson-library tests, 3 new).
+- Python discovery: PASS 18/18.
+- Targeted LDC: PASS session 2a014e91-963c-435a-8335-a5743f23e0c4,
+  support ZIP PASS.
+- Full LDC: API, LDC, typecheck, lint, build PASS, session
+  f18e9988-c864-4068-903a-eb10ca8a4551, support ZIP PASS.
+- Final browser-recovery harness: syntax and focused ESLint PASS.
+- Live Chromium compatibility gate is hosted; not claimed locally.
+  The hosted workflow pins and independently rebuilds old verified source
+  without depending on expiring artifacts; both exact-source portable
+  manifests must show distinct commits and distinct versions. It exercises
+  same-origin persistent browser data, import preview and cancellation,
+  unsupported future format refusal, confirmed import, deliberate corruption,
+  alpha.11 fallback, newer backup recovery in alpha.11, old backup recovery
+  in a fresh alpha.12 profile, and re-upgrade. Both packages verified afterward.
+
+No destructive schema migration, paid call, deployment, or promotion.
+Physical Windows, native Word, authorized live provider and deployment
+acceptance remain NOT RUN.

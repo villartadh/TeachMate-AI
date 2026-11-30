@@ -29,3 +29,36 @@ test('duplicate stored identities are rejected',()=>{const f=fixture(),l=f.open(
 test('backup round trip and merge preserve existing records',()=>{const a=fixture(),b=fixture();a.open().save(a.input);const backup=a.open().exportBackup();assert.equal(b.open().importBackup(backup),1);assert.equal(b.open().list()[0].topic,'Fractions');assert.equal(b.open().importBackup(backup),0);assert.equal(b.open().list().length,1)});
 test('backup collision never overwrites local lesson',()=>{const a=fixture(),b=fixture();a.open().save(a.input);b.open().save({...b.input,topic:'Local lesson'});assert.equal(b.open().importBackup(a.open().exportBackup()),0);assert.equal(b.open().list()[0].topic,'Local lesson')});
 test('invalid backup leaves existing records intact',()=>{const f=fixture(),l=f.open();l.save(f.input);const before=f.raw();for(const raw of ['{','{}','{"schemaVersion":2,"lessons":[]}','{"schemaVersion":1,"lessons":[{}]}']){assert.throws(()=>l.importBackup(raw));assert.equal(f.raw(),before)}const record=JSON.parse(before)[0];assert.throws(()=>l.importBackup(JSON.stringify({schemaVersion:1,lessons:[record,record]})));assert.equal(f.raw(),before)});
+
+test('read-only backup preview reports new and existing identities without writes',()=>{
+ const f=fixture(),l=f.open();const a=l.save(f.input);const before=f.raw();
+ const b={...a,id:'new',topic:'New lesson'};
+ const raw=JSON.stringify({schemaVersion:1,lessons:[{...a,topic:'Conflicting revision'},b]});
+ assert.equal(JSON.stringify(l.previewBackup(raw)),JSON.stringify({total:2,additions:1,existing:1}));
+ assert.equal(f.raw(),before);
+ assert.equal(l.importBackup(raw),1);
+ assert.equal(l.list()[0].topic,a.topic);
+ assert.equal(l.list()[1].id,'new');
+ assert.equal(JSON.stringify(l.previewBackup(raw)),JSON.stringify({total:2,additions:0,existing:2}));
+});
+test('confirmed import recomputes additions after a preview',()=>{
+ const f=fixture(),l=f.open(),a=l.save(f.input);
+ const b={...a,id:'new',topic:'New lesson'};
+ const raw=JSON.stringify({schemaVersion:1,lessons:[b]});
+ assert.equal(l.previewBackup(raw).additions,1);
+ assert.equal(f.open().importBackup(raw),1);
+ const before=f.raw();
+ assert.equal(l.importBackup(raw),0);
+ assert.equal(f.raw(),before);
+});
+test('preview of unsupported or malformed backup never writes',()=>{
+ const f=fixture(),l=f.open();const a=l.save(f.input),before=f.raw();
+ for(const raw of ['{','{}','{"schemaVersion":1,"lessons":[{}]}',JSON.stringify({schemaVersion:1,lessons:[a,a]})]){
+  assert.throws(()=>l.previewBackup(raw));assert.equal(f.raw(),before);
+ }
+ const future=JSON.stringify({schemaVersion:2,lessons:[a]});
+ for(const operation of [l.previewBackup,l.importBackup]){
+  assert.throws(()=>operation(future),/Unsupported backup schema version/);assert.equal(f.raw(),before);
+ }
+ f.corrupt('{');assert.throws(()=>l.previewBackup(JSON.stringify({schemaVersion:1,lessons:[a]})));assert.equal(f.raw(),'{');
+});

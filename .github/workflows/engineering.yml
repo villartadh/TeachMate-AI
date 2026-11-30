@@ -29,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -99,6 +100,34 @@ jobs:
         run: |
           python3 scripts/package_release.py extract "$RUNNER_TEMP/teachmate-artifact/TeachMate-AI-linux-x64.zip" "$RUNNER_TEMP/TeachMate fallback rehearsal"
           NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/package-recovery.cjs "$RUNNER_TEMP/TeachMate portable package" "$RUNNER_TEMP/TeachMate fallback rehearsal"
+      - name: Actual alpha.11 to current-version compatibility and rollback
+        if: success()
+        run: |
+          # Rebuild the already verified old source instead of depending on an
+          # expiring Actions artifact. Do not change the pinned commit or its files.
+          old_sha=4877a060982cca3d46ba0193c757ee91d57dacf1
+          old_tree=f51232c653c9dbbccf26afde2784e83a51668a76
+          old_source="$RUNNER_TEMP/teachmate-previous-source"
+          old_zip="$RUNNER_TEMP/teachmate-previous-artifact/TeachMate-AI-linux-x64.zip"
+          old_package="$RUNNER_TEMP/TeachMate alpha.11 previous package"
+          git worktree add --detach "$old_source" "$old_sha"
+          test "$(git -C "$old_source" rev-parse HEAD)" = "$old_sha"
+          test "$(git -C "$old_source" rev-parse 'HEAD^{tree}')" = "$old_tree"
+          test "$(cat "$old_source/VERSION")" = '0.1.0-alpha.11'
+          (
+            cd "$old_source"
+            sha256sum package-lock.json > "$RUNNER_TEMP/teachmate-previous-lock.sha256"
+            npm ci --no-audit --no-fund
+            sha256sum --check "$RUNNER_TEMP/teachmate-previous-lock.sha256"
+            npm run build
+            GITHUB_SHA="$old_sha" python3 scripts/package_release.py create --output "$old_zip"
+          )
+          python3 scripts/package_release.py extract "$old_zip" "$old_package"
+          NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/package-recovery.cjs \
+            "$old_package" "$RUNNER_TEMP/TeachMate portable package" --cross-version \
+            "$old_sha" 0.1.0-alpha.11 "$GITHUB_SHA" "$(cat VERSION)"
+          node "$old_package/start.cjs" --verify
+          node "$RUNNER_TEMP/TeachMate portable package/start.cjs" --verify
       - name: Preserve verified Linux candidate
         if: success()
         uses: actions/upload-artifact@v4

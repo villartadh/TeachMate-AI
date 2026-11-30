@@ -1,5 +1,6 @@
-// Relocation/rollback rehearsal using two independent extractions of the same
-// candidate and a real persistent Chromium profile. No API calls or live data.
+// Relocation/rollback rehearsal using two independent extracted packages and a
+// real persistent Chromium profile. Cross-version mode demands two distinct
+// exact-source versions. No API calls or live data.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const os=require('node:os');
@@ -7,9 +8,31 @@ const path=require('node:path');
 const net=require('node:net');
 const {spawn,spawnSync}=require('node:child_process');
 const {chromium}=require('playwright');
-const [initial,alternate]=process.argv.slice(2).map(p=>path.resolve(p));
-assert.ok(initial&&alternate&&initial!==alternate,'Two separate extracted candidate folders required');
+const [first,second,mode,previousCommit,previousVersion,candidateCommit,candidateVersion,...extra]=process.argv.slice(2);
+assert.ok(first&&second&&!extra.length,'Two separate extracted candidate folders required');
+const initial=path.resolve(first),alternate=path.resolve(second);
 assert.notEqual(fs.realpathSync(initial),fs.realpathSync(alternate));
+const crossVersion=mode==='--cross-version';
+assert.ok(crossVersion||mode===undefined,'Unknown recovery mode');
+function identity(root){
+ return JSON.parse(fs.readFileSync(path.join(root,'package-manifest.json'),'utf8'));
+}
+const oldIdentity=identity(initial),newIdentity=identity(alternate);
+if(crossVersion){
+ for(const [actual,commit,version] of [[oldIdentity,previousCommit,previousVersion],[newIdentity,candidateCommit,candidateVersion]]){
+  assert.match(commit||'',/^[0-9a-f]{40}$/);
+  assert.ok(version);
+  assert.equal(actual.sourceCommit,commit,'Exact expected source commit');
+  assert.equal(actual.version,version,'Exact expected release version');
+  assert.equal(actual.sourceDirty,false,'Cross-version packages must be from clean source');
+ }
+ assert.notEqual(oldIdentity.sourceCommit,newIdentity.sourceCommit,'Distinct source commits required');
+ assert.notEqual(oldIdentity.version,newIdentity.version,'Distinct release versions required');
+ console.log('Cross-version rehearsal: '+oldIdentity.version+' '+oldIdentity.sourceCommit+' -> '+newIdentity.version+' '+newIdentity.sourceCommit);
+}else{
+ assert.equal(oldIdentity.sourceCommit,newIdentity.sourceCommit,'Same-candidate rehearsal requires matching source');
+ assert.equal(oldIdentity.version,newIdentity.version,'Same-candidate rehearsal requires matching version');
+}
 const port=3102,base='http://127.0.0.1:'+port;
 const env={...process.env,OPENAI_API_KEY:'',TEACHMATE_NETWORK_MODE:'0',TEACHMATE_PORT:String(port),NODE_PATH:'',NEXT_TELEMETRY_DISABLED:'1'};
 const options={headless:true,acceptDownloads:true,...(process.env.TEACHMATE_TEST_BROWSER_EXECUTABLE?{executablePath:process.env.TEACHMATE_TEST_BROWSER_EXECUTABLE}:{})};
@@ -66,10 +89,19 @@ async function load(page,count){
  else await page.locator('article').nth(count-1).waitFor();
  assert.equal(await page.locator('article').count(),count);
 }
-async function importBackup(page,backup,message){
- page.once('dialog',dialog=>dialog.accept());
- await page.getByLabel('Import backup').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.isBuffer(backup)?backup:Buffer.from(JSON.stringify(backup))});
- await page.getByRole('alert').filter({hasText:message}).waitFor();
+async function importBackup(page,backup,message,{dialogExpected=true,accept=true,prompt}={}){
+ let seen=0,dialogText='';
+ const handler=async dialog=>{seen++;dialogText=dialog.message();if(accept)await dialog.accept();else await dialog.dismiss();};
+ page.on('dialog',handler);
+ try{
+  // Remove the prior alert so the check proves this particular import completed.
+  await page.getByRole('button',{name:/Load saved lessons|Refresh lessons/}).click();
+  await page.getByRole('alert').waitFor({state:'detached'});
+  await page.getByLabel('Import backup').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.isBuffer(backup)?backup:Buffer.from(JSON.stringify(backup))});
+  await page.getByRole('alert').filter({hasText:message}).waitFor();
+  assert.equal(seen,dialogExpected?1:0,'Expected import confirmation behavior');
+  if(prompt)assert.match(dialogText,prompt);
+ }finally{page.off('dialog',handler);}
 }
 async function exportBackup(page){
  const pending=page.waitForEvent('download');
@@ -92,11 +124,28 @@ function offlineReject(root){
   assert.equal(await page.locator('article').count(),1);
   const baseline=await exportBackup(page);
   assert.deepEqual(JSON.parse(baseline),fixture);
+  const baselineStorage=await page.evaluate(()=>localStorage.getItem('teachmate.lessons.v1'));
   await stop();
   await start(alternate);
   page=await openProfile('primary-profile');await load(page,1);
   assert.deepEqual(JSON.parse(await exportBackup(page)),fixture);
-  await page.getByRole('button',{name:'Duplicate',exact:true}).click();await page.locator('article').nth(1).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('teachmate.lessons.v1')),baselineStorage,'Read-only upgrade preserves exact stored bytes');
+  if(crossVersion){
+   const extra=structuredClone(fixture.lessons[0]);extra.id='preview-cancel-002';extra.topic='Synthetic preview cancellation';
+   const mixed={schemaVersion:1,lessons:[fixture.lessons[0],extra]};
+   await importBackup(page,mixed,'Import canceled',{accept:false,prompt:/2 lesson\(s\).*1 new; 1 already saved/});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('teachmate.lessons.v1')),baselineStorage);
+   await importBackup(page,{schemaVersion:2,lessons:[]},'This backup format is newer',{dialogExpected:false});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('teachmate.lessons.v1')),baselineStorage);
+   await importBackup(page,baseline,'0 lesson(s) imported',{prompt:/1 lesson\(s\).*0 new; 1 already saved/});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('teachmate.lessons.v1')),baselineStorage);
+   await importBackup(page,mixed,'1 lesson(s) imported',{prompt:/2 lesson\(s\).*1 new; 1 already saved/});
+   await load(page,2);
+   assert.deepEqual(JSON.parse(await exportBackup(page)),mixed);
+   console.log('PASS read-only upgrade, alpha.11 backup preview/cancel, newer-schema refusal, duplicate-ID non-overwrite and confirmed import');
+  }else{
+   await page.getByRole('button',{name:'Duplicate',exact:true}).click();await page.locator('article').nth(1).waitFor();
+  }
   const latest=await exportBackup(page);const latestData=JSON.parse(latest);
   assert.equal(latestData.lessons.length,2);
   assert.equal(latestData.lessons[0].id,fixture.lessons[0].id);
@@ -116,9 +165,22 @@ function offlineReject(root){
   page=await openProfile('fresh-profile');await load(page,0);
   await importBackup(page,latest,'2 lesson(s) imported');await load(page,2);
   await importBackup(page,latest,'0 lesson(s) imported');
-  await importBackup(page,{schemaVersion:1,lessons:[latestData.lessons[0],latestData.lessons[0]]},'Unable to import backup');
+  await importBackup(page,{schemaVersion:1,lessons:[latestData.lessons[0],latestData.lessons[0]]},'Unable to import backup',{dialogExpected:crossVersion});
   assert.deepEqual(JSON.parse(await exportBackup(page)),latestData);
   await stop();
+  if(crossVersion){
+   // An original alpha.11 backup must also restore into a brand-new alpha.12
+   // browser profile. Then revisit the shared profile to prove re-upgrade.
+   await start(alternate);
+   page=await openProfile('new-version-fresh');await load(page,0);
+   await importBackup(page,baseline,'1 lesson(s) imported',{prompt:/1 lesson\(s\).*1 new; 0 already saved/});
+   assert.deepEqual(JSON.parse(await exportBackup(page)),fixture);
+   await context.close();context=null;
+   page=await openProfile('primary-profile');await load(page,2);
+   assert.deepEqual(JSON.parse(await exportBackup(page)),latestData);
+   await stop();
+   console.log('PASS distinct-version upgrade, alpha.12 changes preserved by alpha.11 rollback, reverse backup restore, old backup restore in fresh alpha.12 profile and re-upgrade');
+  }
   console.log('PASS independent package relocation, browser-profile persistence, corruption refusal, rollback, fresh-profile backup recovery, duplicate/conflict preservation');
  }finally{try{await stop()}finally{fs.rmSync(temp,{recursive:true,force:true})}}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

@@ -64,10 +64,20 @@ settings are intentionally not inventoried. A checksum is not a signature.
    deliberately and separately, if appropriate; never include it in evidence.
 
 CI rehearses two independently extracted folders of the same candidate using
-a real isolated persistent Chromium profile, including server stop/start,
-backup export, deliberate corruption refusal, fallback to the previous
-folder, and restore into a brand-new profile. This is not evidence of
-cross-version schema migration or physical-device acceptance.
+a real isolated persistent Chromium profile. The separate alpha.11 → alpha.12
+gate additionally rebuilds the pinned verified alpha.11 source and compares
+distinct exact-source packages: retained localStorage data, old backup
+compatibility, read-only import preview/cancel, refusal of a newer schema,
+corruption refusal, rollback with new-version edits preserved, restore in
+both directions in fresh profiles, and re-upgrade.
+
+Alpha.12 previews how many backup records will be added and how many have
+already-saved IDs before confirming. Existing IDs are always preserved, even
+if the backup contains a different revision. A newer backup schema is
+rejected without modifying existing records. Schema 1 and the browser
+storage key are deliberately unchanged; software-version compatibility is
+not a schema conversion. Neither automated gate substitutes for physical
+operator acceptance.
 
 ## Acceptance status and operating boundaries
 - Engineering: exact-source dependency, audit, API, unit, LDC, portable

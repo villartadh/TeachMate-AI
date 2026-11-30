@@ -24,3 +24,25 @@ Current continuation: operator offline and startup integrity verification plus i
 Exact source 4877a060982cca3d46ba0193c757ee91d57dacf1 (tree f51232c653c9dbbccf26afde2784e83a51668a76), run 46401644349: Linux engineering PASS (110 Node, 13 Python, 4 real isolated Redis tests, reported production audit 0 vulnerabilities, build, signed mock package network, Chromium browser acceptance and same-candidate recovery); Windows portable integrity, HTTP/assets and shutdown PASS. Linux artifact 15370560723 (1425 verified files), Windows artifact 15371415358 (1655 verified files). See [candidate handoff](releases/candidate-4877a06/README.md) for exact artifact digests, editable and visually verified PDF operator manual/IMRAD report, and separate source/handoff archives. The documentation and packaging workflow commit is distinct from the pinned verified runtime candidate. No main change, paid calls or public deployment.
 
 The pinned-source packager verifies Git identity and blobs, excludes nine historical support ZIPs, creates separately checksummed source and document handoff ZIPs, and refuses unsafe paths, missing files, tampering and existing output folders. Local deterministic packaging and five contract tests PASS; new handoff workflow upload gate pending exact hosted verification.
+
+## Handoff exact-source reconciliation and next candidate
+
+Handoff/workflow commit bbab26f5d4b29d59b50721e18a13e4efba2ca5fa
+(tree e968041d4c4bcd21514a15cdaf51a12df327fac6), run 46415648091:
+Linux job 141837523824 PASS, Windows job 141838358911 PASS,
+release-handoff job 141839092115 PASS. Pinned 4877a06 source artifact
+15376816069 and handoff artifact 15377020891 were independently downloaded;
+outer artifact digests, inner ZIP checksums and every manifest file hash
+matched. Inner ZIP hashes matched both local and hosted builds:
+source 0784611a7085a907b01956c7196af37e56049e017656a52886813268cfa9c4d5,
+handoff 6609d7c50b220b645f84c13480706960e8876ef1bb3408c7137acf69d450e436.
+Runtime artifacts of the pinned 4877a06 candidate remain separate.
+
+Alpha.12 candidate adds read-only backup preview and explicit rejection of a
+newer backup schema. It deliberately retains the alpha.11 localStorage key and
+schema-1 backup wire format. The new CI gate rebuilds the exact previously
+verified alpha.11 commit in a detached worktree and tests it against the
+distinct clean alpha.12 runtime with a real persistent Chromium profile,
+cancellation, future-schema refusal, rollback, bidirectional backup restore
+and re-upgrade. This is software-version compatibility, not a schema rewrite.
+Hosted results pending; protected main and manual acceptance gates unchanged.
