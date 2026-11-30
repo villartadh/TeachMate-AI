@@ -85,9 +85,93 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  desktop.once('dialog',d=>d.accept());await desktop.getByLabel('Import backup').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:fs.readFileSync(backupPath)});
  await desktop.getByRole('link',{name:'Open in planner'}).first().click();
  await desktop.getByRole('button',{name:'Open selected saved lesson'}).click();
- await desktop.getByRole('heading',{name:'Generated Lesson Plan'}).waitFor();
+ await desktop.getByRole('heading',{name:'Saved Lesson Plan'}).waitFor();
  await desktop.getByRole('button',{name:'Update saved lesson'}).waitFor();
  console.log('PASS desktop lesson generation, library, exports, backup and reopen');
+ // Loaded planner works offline for both formats; existing library schema stays intact.
+ const offlineLesson=await browser.newPage({viewport:{width:320,height:844},acceptDownloads:true});
+ let lessonRequests=0;
+ await offlineLesson.route('**/api/generate-*',route=>{lessonRequests++;return route.abort()});
+ const lessonRecords=()=>offlineLesson.evaluate(()=>JSON.parse(localStorage.getItem('teachmate.lessons.v1')||'[]'));
+ const fillLessonForm=async(format,topic)=>{
+  await offlineLesson.getByLabel('Grade Level',{exact:true}).selectOption('Grade 5');
+  await offlineLesson.getByLabel('Subject',{exact:true}).selectOption('Filipino');
+  await offlineLesson.getByLabel('Topic',{exact:true}).fill(topic);
+  await offlineLesson.getByLabel('Learning Competency',{exact:true}).fill('Identify pangngalan');
+  await offlineLesson.getByLabel('Lesson Plan Format').selectOption(format);
+ };
+ const editFields=['Learner Context','Pre-Lesson Activity','Learning Experience','Guided Practice','Independent Practice','Assessment','Assignment','Remediation','Enrichment'];
+ const fillManualPlan=async(format)=>{
+  await offlineLesson.getByLabel('Objective 1',{exact:true}).fill('Identify nouns');
+  await offlineLesson.getByRole('button',{name:'Add objective',exact:true}).click();
+  await offlineLesson.getByLabel('Objective 2',{exact:true}).fill('Classify nouns');
+  await offlineLesson.getByRole('button',{name:'Add objective',exact:true}).click();
+  await offlineLesson.getByRole('button',{name:'Remove objective 3',exact:true}).click();
+  await offlineLesson.getByLabel('Material 1',{exact:true}).fill('Paper and pencil');
+  await offlineLesson.getByRole('button',{name:'Add material',exact:true}).click();
+  await offlineLesson.getByLabel('Material 2',{exact:true}).fill('Flash cards');
+  for(const label of editFields)await offlineLesson.getByLabel('Edit '+label,{exact:true}).fill(format+' '+label+' teacher-authored');
+ };
+ const manuallyDownload=async(name,filename,fragment)=>{
+  const pending=offlineLesson.waitForEvent('download');await offlineLesson.getByRole('button',{name,exact:true}).click();
+  const file=await pending;assert.equal(file.suggestedFilename(),filename);const path=await file.path();
+  if(filename.endsWith('.docx'))validateWord(path);
+  assert.ok(fs.readFileSync(path).includes(Buffer.from(fragment)));
+ };
+ await offlineLesson.goto('http://127.0.0.1:3100/lesson-planner',{waitUntil:'networkidle'});
+ await offlineLesson.context().setOffline(true);
+ await offlineLesson.getByRole('button',{name:'Create blank lesson'}).click();assert.ok(await offlineLesson.locator('main').getByRole('alert').isVisible());assert.equal((await lessonRecords()).length,0);
+ for(const format of ['ILAW','DLL']){
+  await fillLessonForm(format,'Manual '+format+' fixture');
+  await offlineLesson.getByRole('button',{name:'Create blank lesson'}).click();
+  await offlineLesson.getByRole('heading',{name:'Manual Lesson Plan'}).waitFor();
+  assert.equal(await offlineLesson.getByLabel('Edit Learning Competency',{exact:true}).inputValue(),'Identify pangngalan');
+  assert.equal(await offlineLesson.getByLabel('Edit Assessment',{exact:true}).inputValue(),'');
+  assert.equal(await offlineLesson.getByRole('button',{name:'Save to Lesson Library'}).count(),0);
+  assert.equal(await offlineLesson.getByRole('button',{name:'Download Word',exact:true}).count(),0);
+  await offlineLesson.getByRole('button',{name:'Save Changes',exact:true}).click();
+  assert.match(await offlineLesson.locator('main').getByRole('alert').innerText(),/Learning Objectives/);
+  if(format==='ILAW'){
+   await offlineLesson.getByRole('button',{name:'Cancel',exact:true}).click();
+   assert.equal(await offlineLesson.getByRole('heading',{name:'Manual Lesson Plan'}).count(),0);
+   assert.equal((await lessonRecords()).length,0);
+   await offlineLesson.getByRole('button',{name:'Create blank lesson'}).click();
+  }
+  await fillManualPlan(format);
+  assert.ok(await offlineLesson.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'manual lesson mobile overflow');
+  await offlineLesson.getByRole('button',{name:'Save Changes',exact:true}).click();
+  assert.equal((await lessonRecords()).length,format==='ILAW'?0:1);
+  await manuallyDownload('Download Word','teachmate-lesson.docx',format+' Assessment teacher-authored');
+  await manuallyDownload('Download printable HTML','teachmate-lesson.html',format+' Assessment teacher-authored');
+  await offlineLesson.getByRole('button',{name:'Save to Lesson Library'}).click();
+  await offlineLesson.getByText('Lesson saved to this browser.',{exact:true}).waitFor();
+  const records=await lessonRecords();assert.equal(records.length,format==='ILAW'?1:2);
+  assert.equal(records.at(-1).format,format);assert.equal(records.at(-1).plan.objectives.length,2);
+ }
+ const savedManual=(await lessonRecords())[1];
+ await offlineLesson.context().setOffline(false);
+ await offlineLesson.goto('http://127.0.0.1:3100/lesson-planner?lesson='+encodeURIComponent(savedManual.id),{waitUntil:'networkidle'});
+ await offlineLesson.context().setOffline(true);
+ await offlineLesson.getByRole('button',{name:'Open selected saved lesson'}).click();
+ await offlineLesson.getByRole('heading',{name:'Saved Lesson Plan'}).waitFor();
+ await offlineLesson.getByRole('button',{name:'Edit Lesson Plan'}).click();
+ await offlineLesson.getByLabel('Edit Assessment',{exact:true}).fill('');
+ await offlineLesson.getByRole('button',{name:'Save Changes',exact:true}).click();assert.match(await offlineLesson.locator('main').getByRole('alert').innerText(),/Assessment/);
+ assert.equal((await lessonRecords())[1].plan.assessment,savedManual.plan.assessment);
+ await offlineLesson.getByLabel('Edit Assessment',{exact:true}).fill('Revised teacher-owned assessment');
+ await offlineLesson.getByRole('button',{name:'Save Changes',exact:true}).click();
+ // Decline a replacement without discarding the committed but unsaved edits.
+ offlineLesson.once('dialog',d=>d.dismiss());
+ await offlineLesson.getByRole('button',{name:'Create blank lesson'}).click();
+ await offlineLesson.getByText('Revised teacher-owned assessment',{exact:true}).waitFor();
+ await offlineLesson.getByRole('button',{name:'Update saved lesson'}).click();
+ const updatedManual=await lessonRecords();assert.equal(updatedManual.length,2);assert.equal(updatedManual[1].id,savedManual.id);assert.equal(updatedManual[1].createdAt,savedManual.createdAt);assert.equal(updatedManual[1].plan.assessment,'Revised teacher-owned assessment');
+ await manuallyDownload('Download Word','teachmate-lesson.docx','Revised teacher-owned assessment');
+ await manuallyDownload('Download printable HTML','teachmate-lesson.html','Revised teacher-owned assessment');
+ assert.equal(lessonRequests,0);
+ console.log('PASS manual ILAW/DLL offline authoring, list editing, validation, export, save, reopen and update without generation requests');
+ await offlineLesson.close();
+
  await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Worksheet'}).click();
  await page.getByLabel('Topic',{exact:true}).fill('Pangngalan');await page.getByLabel('Learning competency').fill('Identify nouns');await page.getByLabel('Activity count').fill('1');
  await page.route('**/api/generate-worksheet',route=>route.fulfill({json:{success:true,worksheet:{title:'Worksheet',instructions:'Sagutin.',items:[{activity:'Magbigay ng pangngalan.',answer:'Bata'}]}}}));
