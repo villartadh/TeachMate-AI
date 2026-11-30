@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const ts=require('typescript');
 function load(path, deps={}, env={}) {
  const js=ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
- const exports={}; vm.runInNewContext(js,{exports,require:id=>{if(!(id in deps))throw Error(id);return deps[id]},Response,Request,Headers,Uint8Array,setTimeout,clearTimeout,process:{env},console:{error(){}}}); return exports;
+ const exports={}; vm.runInNewContext(js,{exports,require:id=>{if(!(id in deps))throw Error(id);return deps[id]},Response,Request,Headers,URL,Uint8Array,setTimeout,clearTimeout,process:{env},console:{error(){}}}); return exports;
 }
 const parser=load('lib/lesson-plan.ts');
 const limit=load('lib/request-limit.ts');
@@ -34,3 +34,6 @@ test('generation capacity rejects excess concurrent work and recovers',async()=>
 test('generation capacity releases slot on exception',async()=>{const run=capacity.createGenerationCapacity(1);await assert.rejects(run(async()=>{throw Error('failure')}));assert.equal((await run(async()=>new Response('ok'))).status,200)});
 
 test('slow request body expires and releases reader',async()=>{let cancelled=false;const stream=new ReadableStream({cancel(){cancelled=true}});const req=new Request('http://localhost',{method:'POST',body:stream,duplex:'half'});const r=await limit.boundedGenerationRequest(req,20);assert.equal(r.status,408);assert.equal(cancelled,true);assert.equal(stream.locked,false)});
+
+test('cross-origin generation rejected before provider',async()=>{for(const headers of [{origin:'https://untrusted.example'},{'sec-fetch-site':'cross-site'},{origin:'null'}]){const r=await route.POST(new Request('http://localhost/api/generate-lesson',{method:'POST',body:'{}',headers}));assert.equal(r.status,403);}});
+test('same-origin request reaches validation',async()=>{const r=await route.POST(new Request('http://localhost/api/generate-lesson',{method:'POST',body:'{}',headers:{origin:'http://localhost'}}));assert.equal(r.status,400);});

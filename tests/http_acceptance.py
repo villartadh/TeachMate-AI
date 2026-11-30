@@ -94,3 +94,15 @@ for module in ["lesson","assessment","worksheet","reviewer"]:
         else:
             raise AssertionError("Oversized request accepted: " + module)
     print("PASS bounded request body", module)
+
+# Browser cross-origin protection on every generation endpoint.
+for module in ["lesson","assessment","worksheet","reviewer"]:
+    for headers in [{"Origin":"https://untrusted.example"},{"Sec-Fetch-Site":"cross-site"}]:
+        request = urllib.request.Request(BASE + "/api/generate-" + module, data=b"{}", headers=headers, method="POST")
+        try:
+            urllib.request.urlopen(request, timeout=10)
+        except urllib.error.HTTPError as error:
+            assert error.code == 403, (module,error.code)
+        else:
+            raise AssertionError("Cross-origin generation accepted: " + module)
+    print("PASS cross-origin rejection", module)

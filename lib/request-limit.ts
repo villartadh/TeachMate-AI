@@ -1,6 +1,10 @@
 export const MAX_GENERATION_BYTES=65536;
 // Read incrementally: Content-Length alone is not trustworthy.
 export async function boundedGenerationRequest(request:Request,deadlineMs=10000):Promise<Request|Response>{
+ // Browser cross-site requests must not consume generation capacity or provider credits.
+ const origin=request.headers.get("origin");
+ if(request.headers.get("sec-fetch-site")==="cross-site" || (origin!==null && origin!==new URL(request.url).origin))
+  return Response.json({success:false,error:"Cross-origin generation is not allowed."},{status:403});
  const reject=()=>Response.json({success:false,error:"Request body exceeds 64 KiB."},{status:413});
  const declared=request.headers.get("content-length");
  if(declared!==null&&Number(declared)>MAX_GENERATION_BYTES)return reject();
