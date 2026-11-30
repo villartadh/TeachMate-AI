@@ -1,5 +1,5 @@
 # Queue
-1. Verify bounded request bodies in production HTTP acceptance.
-2. Audit provider timeouts, deployment exposure, rate limits and security headers.
-3. Release packaging and comprehensive regression.
+1. Verify baseline security headers and browser regressions.
+2. Provider timeout and retry controls; deployment access and rate-limit safeguards.
+3. Dependency audit and release packaging.
 4. Native Word interoperability and live provider acceptance.

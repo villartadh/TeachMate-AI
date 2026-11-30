@@ -18,6 +18,10 @@ for path, marker in [("/", "TeachMate"), ("/lesson-planner", "Lesson Planner"), 
     with urllib.request.urlopen(BASE + path, timeout=10) as response:
         assert response.status == 200, path
         assert marker in response.read().decode(), path
+        assert response.headers.get('X-Content-Type-Options') == 'nosniff', path
+        assert response.headers.get('X-Frame-Options') == 'DENY', path
+        assert response.headers.get('Referrer-Policy') == 'no-referrer', path
+        assert response.headers.get('X-Powered-By') is None, path
     print("PASS", path)
 
 request = urllib.request.Request(BASE + "/api/generate-lesson", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
