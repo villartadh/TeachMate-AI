@@ -1,2 +1,2 @@
-# Request size hardening
-Run 46356578179 at 737dacb passed. Added shared 64 KiB streaming request guard to all four generation routes; checks declared and actual bytes, returns 413, preserves normal parsing. Eight HTTP cases cover fixed-length and chunked oversized bodies. CI pending. Main unchanged. Deployment access and rate limits remain open.
+# Request guard corrective checkpoint
+Run 46357462855: production HTTP acceptance passed all four fixed-length/chunked request limits; Node route test loader failed because new request-limit dependency was not injected. Corrected loader to execute actual guard with Fetch globals and added three boundary tests. CI pending. Main unchanged.
