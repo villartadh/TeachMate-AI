@@ -23,3 +23,17 @@
   dd6e992b3213d0fc25e3ae3b3e1cccfdc1f5524be6f2a8c18d420231a3bf10e0
 - Local PASS; standalone hosted handoff publication pending. Runtime source
   untouched; no paid calls, deployment, main change or promotion.
+
+## Hosted publication
+Handoff commit c17487cc256949805acb714c22d9b96264453385 (tree
+0cbcf07fe260f0b6fc52e736b7fc67a7b22eecb1), standalone
+[run 46443232818](https://github.com/villartadh/TeachMate-AI/actions/runs/46443232818),
+job 141933610237: all steps PASS. Exact prior runtime provenance checked.
+Both unexpired artifacts downloaded independently:
+- Source 15389518025, outer SHA-256
+  adf6967b22a75c0c7bfcf18d30b845fddb2a41c31a2ef7f25cd6a3095cfce9d7.
+- Handoff 15389847419, outer SHA-256
+  01b9f8c6d18f5840f83f16792a69e99bac16ad0b5c83634ef0f4d8ada29b2081.
+Both outer archives, inner ZIPs, sidecars, inventories, all file hashes
+and byte-for-byte equality with local builds verified. Retention ends
+2026-12-14. No redundant runtime build, no main change or promotion.
