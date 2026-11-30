@@ -23,11 +23,14 @@ function zip(files:Record<string,string>):Uint8Array {
  for(const chunk of [...chunks,...directory,end]){result.set(chunk,pos);pos+=chunk.length;}return result;
 }
 const xml=(s:string)=>s.replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,"").replace(/[&<>]/g,c=>c==="&"?"&amp;":c==="<"?"&lt;":"&gt;");
-function paragraph(text:string,heading=false){return '<w:p>'+(heading?'<w:pPr><w:keepNext/></w:pPr>':'')+'<w:r>'+(heading?'<w:rPr><w:b/><w:sz w:val="28"/></w:rPr>':'')+text.split(/\r\n|\r|\n/).map(v=>'<w:t xml:space="preserve">'+xml(v)+'</w:t>').join('<w:br/>')+'</w:r></w:p>';}
+export function paragraph(text:string,heading=false){return '<w:p>'+(heading?'<w:pPr><w:keepNext/></w:pPr>':'')+'<w:r>'+(heading?'<w:rPr><w:b/><w:sz w:val="28"/></w:rPr>':'')+text.split(/\r\n|\r|\n/).map(v=>'<w:t xml:space="preserve">'+xml(v)+'</w:t>').join('<w:br/>')+'</w:r></w:p>';}
 export function lessonExportDocx(input:LessonInput):Uint8Array {
  if(!isLessonPlan(input.plan)||![input.gradeLevel,input.subject,input.topic,input.format].every(v=>typeof v==="string"&&v.trim()))throw new Error("Invalid lesson export.");
  const sections=[["learningCompetency","Learning Competency"],["objectives","Learning Objectives"],["learnerContext","Learner Context"],["materials","Learning Materials"],["preLesson","Pre-Lesson"],["learningExperience","Learning Experience"],["guidedPractice","Guided Practice"],["independentPractice","Independent Practice"],["assessment","Assessment"],["assignment","Assignment"],["remediation","Remediation"],["enrichment","Enrichment"]] as const;
  const body=paragraph(input.topic,true)+paragraph([input.gradeLevel,input.subject,input.format].join(" · "))+sections.map(([key,label])=>{const value=input.plan[key];return paragraph(label,true)+(Array.isArray(value)?value.map(v=>paragraph("• "+v)).join(""):paragraph(value));}).join("");
+ return documentPackage(body);
+}
+export function documentPackage(body:string):Uint8Array {
  return zip({
  "[Content_Types].xml":'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
  "_rels/.rels":'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',

@@ -1,2 +1,2 @@
-# Browser runner compatibility repair
-Run 46340294356 at 3153db4182d04f9ba834610b4fd63a0ca5eb38c4 passed 70 regression tests, types, lint, build and HTTP. Browser installation failed because pinned Playwright does not support ubuntu26.04-x64. Pin hosted runner to ubuntu-24.04; retain all tests and browser dependency. New CI pending. Last full prior gate bee9901; main unchanged. Next verify browser workflow, then assessment Word exports and expanded browser coverage.
+# Assessment Word export
+Run 46340574600 at 0fd4fa31989335d83db555c1d5d934c0dc57fffa passed all 70 regressions, build, HTTP and mobile Chromium assessment workflow. Reused existing DOCX packaging and paragraph renderer for separate student and teacher Word downloads; browser checks extended. New CI pending. Native Word acceptance not run. Main unchanged.

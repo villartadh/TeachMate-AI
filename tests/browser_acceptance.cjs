@@ -26,6 +26,8 @@ const assert=require('node:assert/strict');
  assert.equal(download.suggestedFilename(),'assessment-student.txt');
  const fs=require('node:fs');const content=fs.readFileSync(await download.path(),'utf8');assert.ok(content.includes('Alin ang pangngalan?'));assert.ok(!content.includes('Answer Key'));
  const teacher=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher copy'}).click();assert.ok(fs.readFileSync(await (await teacher).path(),'utf8').includes('Answer Key'));
+ const word=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const w=await word;assert.equal(w.suggestedFilename(),'assessment-student.docx');const bytes=fs.readFileSync(await w.path());assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(bytes.includes(Buffer.from('Alin ang pangngalan?')));assert.ok(!bytes.includes(Buffer.from('Answer Key')));
+ const teacherWord=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();assert.ok(fs.readFileSync(await (await teacherWord).path()).includes(Buffer.from('Answer Key')));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  console.log('PASS mobile assessment generation, editing, review and downloads');
  }finally{await browser.close();}

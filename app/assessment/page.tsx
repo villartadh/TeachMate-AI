@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import Link from "next/link";
+import {assessmentDocx} from "@/lib/assessment-docx";
 import {parseAssessment,assessmentText,type Assessment} from "@/lib/assessment";
 export default function AssessmentPage(){
  const [gradeLevel,setGrade]=useState("Grade 5");
@@ -27,10 +28,10 @@ export default function AssessmentPage(){
    setAssessment(result);setReviewed(false);setDraft(null);setEditError("");
   }catch(e){setError(e instanceof Error?e.message:"Generation failed.");}finally{setBusy(false);}
  }
- function download(key:boolean){
+ function download(key:boolean,word=false){
   if(!assessment||!reviewed||draft||busy)return;
-  const url=URL.createObjectURL(new Blob([assessmentText(assessment,key)],{type:"text/plain;charset=utf-8"}));
-  const link=document.createElement("a");link.href=url;link.download=key?"assessment-teacher.txt":"assessment-student.txt";
+  const url=URL.createObjectURL(new Blob([word?new Uint8Array(assessmentDocx(assessment,key)).buffer:assessmentText(assessment,key)],{type:word?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"text/plain;charset=utf-8"}));
+  const link=document.createElement("a");link.href=url;link.download=(key?"assessment-teacher":"assessment-student")+(word?".docx":".txt");
   try{document.body.appendChild(link);link.click();}finally{link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
  }
  const field="mt-1 block w-full rounded-lg border border-gray-300 p-3";
@@ -52,6 +53,6 @@ export default function AssessmentPage(){
  {draft&&<div className="mt-4 space-y-4"><label className="block">Assessment title<input className={field} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>{draft.items.map((item,i)=><fieldset key={i} className="space-y-2 rounded border p-3"><legend>Question {i+1}</legend><label className="block">Question text<textarea className={field} value={item.question} onChange={e=>setDraft({...draft,items:draft.items.map((v,k)=>k===i?{...v,question:e.target.value}:v)})}/></label>{item.choices.map((choice,j)=><label key={j} className="block">Choice {"ABCD"[j]}<input className={field} value={choice} onChange={e=>{const choices=[...item.choices] as typeof item.choices;choices[j]=e.target.value;setDraft({...draft,items:draft.items.map((v,k)=>k===i?{...v,choices}:v)});}}/></label>)}<label className="block">Correct answer<select className={field} value={item.answer} onChange={e=>setDraft({...draft,items:draft.items.map((v,k)=>k===i?{...v,answer:Number(e.target.value)}:v)})}>{["A","B","C","D"].map((v,j)=><option key={v} value={j}>{v}</option>)}</select></label></fieldset>)}{editError&&<p role="alert" className="text-red-700">{editError}</p>}<div className="flex gap-3"><button className="rounded bg-blue-700 p-3 text-white" onClick={()=>{const valid=parseAssessment(draft,assessment.items.length);if(!valid){setEditError("Complete all fields and remove duplicate questions or choices.");return;}setAssessment(valid);setDraft(null);setReviewed(false);setEditError("");}}>Save edits</button><button className="rounded border p-3" onClick={()=>{setDraft(null);setEditError("");}}>Cancel edits</button></div></div>}
  {!draft&&<ol className="mt-4 list-decimal space-y-4 pl-6">{assessment.items.map((item,i)=><li key={i}><p className="font-medium">{item.question}</p><ol className="list-[upper-alpha] pl-6">{item.choices.map((choice,j)=><li key={j}>{choice}</li>)}</ol><p className="text-green-800">Answer: {"ABCD"[item.answer]}</p></li>)}</ol>}
  <label className="mt-5 flex gap-2"><input type="checkbox" disabled={!!draft||busy} checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>I have reviewed the questions and answers.</label>
- <div className="mt-4 flex flex-wrap gap-3"><button disabled={!reviewed||busy||!!draft} onClick={()=>download(false)} className="rounded bg-blue-700 p-3 text-white disabled:opacity-50">Download student copy</button><button disabled={!reviewed||busy||!!draft} onClick={()=>download(true)} className="rounded bg-blue-700 p-3 text-white disabled:opacity-50">Download teacher copy</button></div></section>}
+ <div className="mt-4 flex flex-wrap gap-3"><button disabled={!reviewed||busy||!!draft} onClick={()=>download(false)} className="rounded bg-blue-700 p-3 text-white disabled:opacity-50">Download student copy</button><button disabled={!reviewed||busy||!!draft} onClick={()=>download(true)} className="rounded bg-blue-700 p-3 text-white disabled:opacity-50">Download teacher copy</button><button disabled={!reviewed||busy||!!draft} onClick={()=>download(false,true)} className="rounded border p-3 disabled:opacity-50">Download student Word</button><button disabled={!reviewed||busy||!!draft} onClick={()=>download(true,true)} className="rounded border p-3 disabled:opacity-50">Download teacher Word</button></div></section>}
  </div></main>;
 }
