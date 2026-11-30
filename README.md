@@ -68,3 +68,13 @@ On Windows run `START-TEACHMATE.cmd`; on Linux run
 `sh start-teachmate.sh`. Open http://127.0.0.1:3100. See `START-HERE.txt`
 inside the ZIP and [local package and rollback instructions](docs/LOCAL_PACKAGE.md).
 This is a candidate delivery path, not automatic release promotion.
+
+### Alpha.16 local diagnostic progress candidate
+
+Start the existing targeted or full gate. The terminal prints its new session
+ID and the exact path to `progress.html` before checks begin. Open that local
+file in a browser to see real recorded check transitions and support ZIP status;
+the page refreshes every second while the gate is in progress. A stopped
+update is not a heartbeat or proof the process is alive. The final manifest
+and support ZIP remain authoritative; no raw logs or secrets are included in
+the progress view or added to the archive. No new network listener is opened.

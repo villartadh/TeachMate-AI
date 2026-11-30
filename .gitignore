@@ -43,3 +43,7 @@ next-env.d.ts
 
 # Python verification bytecode
 __pycache__/
+
+# Local provisional LDC progress (never source or support evidence)
+/docs/evidence/*/progress.html
+/docs/evidence/*/.progress-*.tmp

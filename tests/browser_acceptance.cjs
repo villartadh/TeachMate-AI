@@ -17,6 +17,27 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
+ // Real local-file browser refresh; the production gate uses the same writer.
+ const progressFs=require('node:fs'),progressPath=require('node:path'),progressOs=require('node:os');
+ const {pathToFileURL}=require('node:url'),{randomUUID}=require('node:crypto');
+ const {writeProgress}=require('../ldc/progress.cjs');
+ const progressRoot=progressFs.mkdtempSync(progressPath.join(progressOs.tmpdir(),'tm-browser-progress-'));
+ const progressSession={sessionId:randomUUID(),version:progressFs.readFileSync(progressPath.join(__dirname,'../VERSION'),'utf8').trim(),mode:'targeted'};
+ const progressStates=(first,second)=>[{name:'api-regression',status:first},{name:'ldc-regression',status:second}];
+ const diagnostic=await browser.newPage({viewport:{width:320,height:640}});
+ try{
+  writeProgress(progressRoot,progressSession,progressStates('RUNNING','PENDING'));
+  await diagnostic.goto(pathToFileURL(progressPath.join(progressRoot,progressSession.sessionId,'progress.html')).href);
+  await diagnostic.getByText('0 of 2 checks completed',{exact:false}).waitFor();
+  writeProgress(progressRoot,progressSession,progressStates('PASS','RUNNING'));
+  await diagnostic.getByText('1 of 2 checks completed',{exact:false}).waitFor({timeout:6000});
+  assert.ok(await diagnostic.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  writeProgress(progressRoot,progressSession,progressStates('PASS','PASS'),'PASS');
+  await diagnostic.getByText('2 of 2 checks completed',{exact:false}).waitFor({timeout:6000});
+  assert.equal(await diagnostic.locator('meta[http-equiv="refresh"]').count(),0);
+  assert.ok(await diagnostic.getByText('Release readiness: NOT ESTABLISHED',{exact:false}).isVisible());
+  console.log('PASS real local file diagnostic progress auto-refresh and final stop');
+ }finally{await diagnostic.close();progressFs.rmSync(progressRoot,{recursive:true,force:true});}
  const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
  for(let i=0;i<60;i++){try{if((await page.request.get('http://127.0.0.1:3100')).ok())break;}catch{}await new Promise(r=>setTimeout(r,1000));}
  await page.goto('http://127.0.0.1:3100');
