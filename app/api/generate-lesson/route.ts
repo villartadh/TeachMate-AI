@@ -32,7 +32,7 @@ async function generate(request:Request){
     if (!apiKey) {
       return Response.json({ success: false, error: "AI generation is not configured. Set OPENAI_API_KEY in the server environment and restart TeachMate." }, { status: 503 });
     }
-    const openai = new OpenAI({ apiKey });
+    const openai = new OpenAI({apiKey, timeout: 90000, maxRetries: 0});
     const response = await openai.responses.create({
       model: "gpt-5.6-luna",
 

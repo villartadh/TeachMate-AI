@@ -12,7 +12,7 @@ async function generate(request:Request){
  request=bounded;
  const apiKey=process.env.OPENAI_API_KEY?.trim();
  return handleAssessmentRequest(request,apiKey ? async prompt=>{
-  const client=new OpenAI({apiKey});
+  const client=new OpenAI({apiKey, timeout: 90000, maxRetries: 0});
   const response=await client.responses.create({
    model:process.env.OPENAI_MODEL?.trim() || "gpt-5.6-luna",
    input:prompt,
