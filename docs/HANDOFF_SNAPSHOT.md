@@ -1,4 +1,22 @@
-# Portable local-first candidate
+# TeachMate AI — Development handoff
+
+## Current continuation checkpoint (USDM v1.2)
+
+Updated 2026-11-30T14:42:27Z by the development assistant, following the requested handoff reconciliation.
+
+- **Repository:** `villartadh/TeachMate-AI`; GitHub read/write permissions confirmed. Actual visibility is public; do not change settings or include private/student data, tokens or credentials.
+- **Protected source baseline:** v0.1.0-alpha.11, `main` at `8d07ba3703d4ef7dcb942f57d36e2cb189dec51d`, unchanged; protected by project policy (server-side enforcement not independently verified). Engineering acceptance does not imply release or human acceptance.
+- **Development ref:** `dev/dependency-recovery`, pre-handoff-update HEAD `8ad3147d702d7e539c8cb53780600272f095af8e` (83 commits ahead of main, 0 behind; no open PR returned). The difference from the verified runtime candidate was one documentation/evidence-only commit; this checkpoint also changes documentation only.
+- **Last fully verified runtime:** v0.1.0-alpha.15, `c522e501f832ab7f0aaeb2515861b24294ab48c2`, tree `a8ad293f43f4c651bf5622beb3d533cfbc786991`. [Hosted engineering run 46437010413](https://github.com/villartadh/TeachMate-AI/actions/runs/46437010413): Linux engineering job 141911578979 and Windows package job 141913166347 both completed successfully. Live job steps independently rechecked in this reconciliation, including Redis, DOCX, typecheck/lint/build, relocated packages, actual browser acceptance and cross-version rollback/recovery. Runtime artifact metadata independently matched the exact run, runtime SHA and recorded outer SHA-256 digests: Linux 15387348458 and Windows 15387961234, both unexpired (retain until 2026-12-14). The prior recorded byte-level downloads/inventory verifications and test counts remain in [alpha.15 hosted evidence](evidence/alpha15-hosted-2026-11-30.md); artifact bytes were not downloaded again here.
+- **Current capability:** key-free loaded-page offline ILAW/DLL authoring, required-section validation, editable lists, stable-ID library save/open/update, DOCX/HTML export and schema-1 backup/rollback engineering PASS. Prior Alpha.12–14 verified milestones remain preserved. No new runtime changes or tests in this documentation-only reconciliation.
+- **Release handoff:** Alpha.14 standalone publication (run 46434004551, job 141900998497) independently confirmed successful. Alpha.15 version-matched release handoff remains **PENDING**: `docs/releases/candidate-c522e50/README.md` was not present when checked. Preserve existing candidate files and artifacts.
+- **Continuation automation:** hourly task enabled (minute 17); last recorded run completed 2026-11-30T14:14:23Z and reported Alpha.14, so the repository/CI supersedes its snapshot. Next scheduled invocation must use the Alpha.15 runtime evidence above, not repeat Alpha.15 implementation. Schedule left unchanged. Current session has callable GitHub access and a working shell but no checked-out project in its scratch directory; do not assume a local checkout or rerun the historical DNS incident. For source-dependent work, acquire an exact isolated checkout, verify HEAD/tree and dependencies, then use the existing provenance-gated hosted path if local execution is unavailable.
+- **Next executable task:** prepare Alpha.15's version-matched editable operator manual and IMRAD report, visually check matching PDFs, build and verify separate deterministic pinned-source and handoff ZIPs, and select `candidate-c522e50` only when its manifest and evidence are ready. Publish using the existing standalone `release-handoff.yml` gate; observe the exact run, verify artifact digests and inventory, then reconcile the queue. Do not duplicate pending runs or trigger runtime CI solely for this handoff update. See [development queue](DEVELOPMENT_QUEUE.md) and [candidate release notes](releases/v0.1.0-alpha.15.md).
+- **Separate pending acceptance:** human classroom/curriculum suitability, native Microsoft Word layout and physical Windows operator checks; live provider, gateway authentication, TLS, Redis operations/durability, billing controls and deployment approval. No promotion, paid provider calls, public deployment or main changes. No routine user action is needed for the next documentation/packaging gate.
+
+## Historical engineering and recovery record
+
+### Portable local-first candidate
 
 Protected alpha.11 remains main at 8d07ba3703d4ef7dcb942f57d36e2cb189dec51d. The previous security/LDC candidate d51c9984f33de6186920e9cd394a6317be5c7d7b completed all hosted checks successfully (46388207171). No promotion or paid calls.
 
