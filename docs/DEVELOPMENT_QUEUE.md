@@ -1,5 +1,5 @@
 # Queue
-1. Reconcile exact operator-integrity/recovery candidate CI: Linux and Windows portable integrity checks, all existing Linux/Windows package regressions, real Redis and packaged network HTTP, Linux browser and profile/backup/rollback rehearsal. Fix observed failures, verify platform artifacts and hashes; do not duplicate in-progress runs.
-2. Prepare release handoff and operator readiness documentation once hosted checks pass; keep protected main unchanged. Actual cross-version migration, physical Windows operator acceptance and native Microsoft Word remain separate gates.
+1. Exact operator-integrity/recovery candidate 4877a06 Linux and Windows hosted engineering PASS (run 46401644349). Version-matched editable/PDF manual, engineering report, exact-source and separate handoff archives are prepared; reconcile the new hosted handoff build, deterministic verification and uploads.
+2. Next engineering increment: actual distinct-version or prior-verified-commit browser data migration and fallback rehearsal, using synthetic records, separately built portable folders and the same browser origin. Do not call same-candidate recovery cross-version migration; keep protected main unchanged.
 3. Network generation stays off by default. Signed-gateway and shared admission exact-source engineering passed; gateway authentication, TLS, Redis durability/failover, billing controls, monitoring and actual deployment approval remain gated. No public deployment or paid calls without authorization.
-4. Live-provider acceptance and physical/manual operator gates remain external, never claim PASS from isolated CI.
+4. Live-provider acceptance, native Microsoft Word layout and physical Windows operator acceptance remain separate; never claim PASS from isolated CI.

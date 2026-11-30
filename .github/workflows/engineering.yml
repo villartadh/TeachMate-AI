@@ -158,3 +158,42 @@ jobs:
           path: ${{ runner.temp }}/teachmate-artifact/
           if-no-files-found: error
           retention-days: 14
+
+  release-handoff:
+    needs: [engineering, windows-package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Handoff packaging contracts
+        run: python3 -m unittest discover -s tests -p 'handoff_package_test.py'
+      - name: Build and verify pinned source and handoff archives
+        run: |
+          candidate=docs/releases/candidate-4877a06
+          output="$RUNNER_TEMP/teachmate-handoff"
+          python3 scripts/package_handoff.py build --candidate "$candidate" --output "$output"
+          python3 scripts/package_handoff.py verify --candidate "$candidate" --output "$output"
+          python3 scripts/package_handoff.py build --candidate "$candidate" --output "$RUNNER_TEMP/teachmate-handoff-repeat"
+          diff -rq "$output" "$RUNNER_TEMP/teachmate-handoff-repeat"
+          (cd "$output" && sha256sum --check -- *.zip.sha256)
+      - name: Preserve separately verified source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-source-4877a06
+          path: |
+            ${{ runner.temp }}/teachmate-handoff/*-source.zip
+            ${{ runner.temp }}/teachmate-handoff/*-source.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve separately verified handoff archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-handoff-4877a06
+          path: |
+            ${{ runner.temp }}/teachmate-handoff/*-handoff.zip
+            ${{ runner.temp }}/teachmate-handoff/*-handoff.zip.sha256
+          if-no-files-found: error
+          retention-days: 14

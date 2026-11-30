@@ -1,0 +1,188 @@
+"""Render editable candidate handoff documents with python-docx.
+
+Run using an environment with python-docx; render the resulting DOCX files
+with a trusted Word-compatible renderer before packaging the PDFs.
+"""
+import argparse
+import json
+from pathlib import Path
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def style_doc(label):
+    doc=Document()
+    sec=doc.sections[0]
+    sec.page_width,sec.page_height=Inches(8.5),Inches(11)
+    sec.top_margin,sec.bottom_margin=Inches(.72),Inches(.70)
+    sec.left_margin=sec.right_margin=Inches(.83)
+    for name in ['Normal','Title','Subtitle','Heading 1','Heading 2','List Bullet','List Number']:
+        st=doc.styles[name]
+        st.font.name='Calibri'
+        st.font.color.rgb=RGBColor(0,0,0)
+    normal=doc.styles['Normal']
+    normal.font.size=Pt(11)
+    normal.paragraph_format.line_spacing=1.12
+    normal.paragraph_format.space_after=Pt(6)
+    title=doc.styles['Title']
+    title.font.size=Pt(27);title.font.bold=True
+    for border in title.element.xpath('w:pPr/w:pBdr'):
+        border.getparent().remove(border)
+    title.paragraph_format.space_after=Pt(9)
+    for level,size in [(1,17),(2,13)]:
+        st=doc.styles[f'Heading {level}'];st.font.size=Pt(size);st.font.bold=True
+        st.paragraph_format.space_before=Pt(12);st.paragraph_format.space_after=Pt(5)
+    doc.styles['Subtitle'].font.size=Pt(12)
+    doc.styles['Subtitle'].paragraph_format.space_after=Pt(10)
+    for name in ['List Bullet','List Number']:
+        doc.styles[name].font.size=Pt(11);doc.styles[name].paragraph_format.space_after=Pt(5)
+    # Mark version and page number on printed handoffs.
+    p=sec.footer.paragraphs[0]
+    p.alignment=WD_ALIGN_PARAGRAPH.RIGHT
+    r=p.add_run(label+'  |  Page ');r.font.size=Pt(9);r.font.color.rgb=RGBColor(90,90,90)
+    fld=OxmlElement('w:fldSimple');fld.set(qn('w:instr'),'PAGE');p._p.append(fld)
+    doc.core_properties.author='TeachMate AI';doc.core_properties.subject=label
+    return doc
+
+def title(doc,t,subtitle):
+    doc.add_paragraph(t,'Title');doc.add_paragraph(subtitle,'Subtitle')
+
+def heading(doc,t):doc.add_heading(t,1)
+def sub(doc,t):doc.add_heading(t,2)
+def body(doc,t): doc.add_paragraph(t)
+def numbered(doc,t):
+    # Explicit numbers are used in the source for independent procedures.
+    doc.add_paragraph(t)
+def bullets(doc,lines):
+    for line in lines: doc.add_paragraph(line,'List Bullet')
+
+def table(doc,headers,rows,widths,center=()):
+    tab=doc.add_table(rows=1,cols=len(headers))
+    tab.alignment=WD_TABLE_ALIGNMENT.CENTER
+    tab.autofit=False
+    for i,w in enumerate(widths):tab.columns[i].width=Inches(w)
+    for row in [headers]+rows:
+        cells=tab.rows[0].cells if row is headers else tab.add_row().cells
+        for i,(cell,value) in enumerate(zip(cells,row)):
+            cell.width=Inches(widths[i]);cell.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            tcPr=cell._tc.get_or_add_tcPr()
+            margin=OxmlElement('w:tcMar')
+            for edge in ['top','left','bottom','right']:
+                item=OxmlElement('w:'+edge);item.set(qn('w:w'),'100');item.set(qn('w:type'),'dxa');margin.append(item)
+            tcPr.append(margin)
+            shade=OxmlElement('w:shd');shade.set(qn('w:fill'),'234469' if row is headers else ('F1F5F9' if len(tab.rows)%2==0 else 'FFFFFF'));tcPr.append(shade)
+            p=cell.paragraphs[0];p.paragraph_format.space_after=Pt(0);p.paragraph_format.line_spacing=1.05
+            if i in center:p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+            run=p.add_run(value);run.font.size=Pt(10.5)
+            if row is headers:run.font.bold=True;run.font.color.rgb=RGBColor(255,255,255)
+    borders=OxmlElement('w:tblBorders')
+    for tag in ('top','left','bottom','right','insideH','insideV'):
+        el=OxmlElement('w:'+tag);el.set(qn('w:val'),'single');el.set(qn('w:sz'),'5');el.set(qn('w:color'),'D9D9D9');borders.append(el)
+    tab._tbl.tblPr.append(borders)
+    trPr=tab.rows[0]._tr.get_or_add_trPr();repeat=OxmlElement('w:tblHeader');trPr.append(repeat)
+    for row in tab.rows:
+        trPr=row._tr.get_or_add_trPr();trPr.append(OxmlElement('w:cantSplit'))
+    doc.add_paragraph().paragraph_format.space_after=Pt(0)
+
+def manual(c,out):
+    doc=style_doc('TeachMate AI  |  Operator manual')
+    title(doc,'TeachMate AI Operator Manual',f"Engineering candidate {c['version']}  |  Source {c['sourceCommit'][:7]}  |  30 November 2026")
+    body(doc,"TeachMate AI prepares editable lesson plans, assessments, worksheets and reviewers for Grades 4–6. This manual explains safe local operation, classroom review and recovery. This candidate has passed hosted engineering tests; it is not a promoted production release.")
+    heading(doc,'1  Install and start')
+    numbered(doc,'1. Download the Windows x64 or Linux x64 package from the matching successful engineering workflow. The artifact contains the portable ZIP and its SHA-256 checksum. Verify the inner ZIP hash against its supplied checksum before extracting.')
+    numbered(doc,'2. Extract the complete ZIP into a new folder. Keep the earlier verified folder intact. Install Node.js 22 LTS if missing. No project npm install is needed.')
+    numbered(doc,'3. On Windows, double-click VERIFY-TEACHMATE.cmd. On Linux run sh start-teachmate.sh --verify. A PASS reports the file count, version and source commit. If verification fails, use a fresh extraction; do not bypass the check.')
+    numbered(doc,'4. Start START-TEACHMATE.cmd on Windows or sh start-teachmate.sh on Linux. Normal startup verifies the package again. Open http://127.0.0.1:3100 after the server is ready. Keep the terminal open, and use Ctrl+C to stop.')
+    heading(doc,'2  Private AI configuration')
+    body(doc,'The dashboard and Lesson Library work without an API key. Generation requires a configured OpenAI key and may incur charges. Only with approved credentials and budget, create a private .env.local file beside start.cjs containing OPENAI_API_KEY=<your key>. Restart the app. Never share this file, enter credentials into lesson fields or expose local mode through a tunnel, proxy or public host.')
+    sub(doc,'Offline verification and safe use')
+    body(doc,'Offline verification starts no server and does not load private settings. It checks inventoried files, not every cache or extra file, and is not a digital signature. Trust the original download and checksum together. Keep learner identities out of prompts and backups.')
+    doc.add_page_break()
+    heading(doc,'3  Prepare classroom materials')
+    body(doc,'On the dashboard, choose the appropriate tool. Use accurate grade level, subject, topic and learning competency. Check every generated result against your approved curriculum and classroom needs.')
+    sub(doc,'Lesson Planner')
+    numbered(doc,'1. Select Create Lesson. Choose Grade 4, 5 or 6, a subject, the topic and learning competency, and either ILAW or DLL format.')
+    numbered(doc,'2. Select Generate Lesson Plan. Review the learning objectives, materials, teaching activities, assessment and other sections. Edit the content and save edits before saving to the library.')
+    numbered(doc,'3. Select Save to Lesson Library. For a reopened lesson, Update saved lesson preserves its existing identity. The library provides Search topic, Grade, Subject and Format filters; use Load saved lessons or Refresh lessons to display records.')
+    numbered(doc,'4. Open in planner, then Open selected saved lesson to continue editing. In the library, Download Word exports an editable DOCX. Download printable HTML opens a document you can print or save as PDF using your browser.')
+    sub(doc,'Quiz Maker')
+    body(doc,'Choose Create Quiz, complete the fields, set Question count (1–50) and English or Filipino, then Generate assessment. Edit assessment permits correction of the title, questions, choices and correct answers. Save edits and review the questions and answers before checking the review box. Download student or teacher copies as text or Word. Only the teacher copy contains the answer key.')
+    sub(doc,'Worksheet Maker and Reviewer Maker')
+    body(doc,'Choose Create Worksheet or Create Reviewer. Complete the shared fields and Activity count or Concept count (1–50), then generate. Carefully check and edit the activities, expected answers, concepts or explanations. Check the applicable review box before exporting Word. Worksheets offer student and teacher copies; reviewers offer a reviewer Word copy.')
+    body(doc,'Only saved lessons are stored in Lesson Library. Export quiz, worksheet and reviewer drafts before leaving their pages. Review Word layout before printing, especially student and teacher copies.')
+    doc.add_page_break()
+    heading(doc,'4  Backup and recovery')
+    numbered(doc,'1. Open Lesson Library and choose Download backup. Keep the readable JSON privately outside the program folder. Verify the browser completed the download.')
+    numbered(doc,'2. Before updating, export a backup and preserve the previous verified package. Stop the server; extract and verify the replacement in a new folder. Start it on the same URL and use the same browser profile. Load saved lessons to check the library.')
+    numbered(doc,'3. If the new package fails, stop it and start the previous verified folder. Preserve browser data and backups. Do not overwrite programs, edit the manifest or clear browser storage.')
+    numbered(doc,'4. To recover into a fresh profile, choose Import backup, select the reviewed JSON and confirm. Import adds missing lesson IDs and does not overwrite existing records. Repeated imports do not duplicate them. Invalid backups are rejected.')
+    body(doc,'The exact URL and browser profile determine where saved lesson data lives. A different port or browser profile may show an empty library. If current browser data is unreadable, preserve it and restore a reviewed backup in a separate profile.')
+    heading(doc,'5  Troubleshooting')
+    table(doc,['Symptom','Safe action'],[
+      ['Node.js is missing','Install a compatible Node.js 22 LTS runtime and retry.'],
+      ['Integrity check fails','Stop and re-extract the trusted ZIP into a new folder.'],
+      ['Port 3100 is occupied','Stop the other instance. Changing the port changes the browser origin. Back up before changing it.'],
+      ['AI generation unavailable','Use local tools; configure a key only with approved budget. Check request fields; never share the key.'],
+      ['Word export or layout issue','Keep the file and note the symptom. Native Microsoft Word acceptance is pending.']
+    ],[2.0,4.84])
+    body(doc,'Physical Windows acceptance, native Microsoft Word layout, live provider acceptance and deployment approval are separate. See the engineering report for the exact source and tests.')
+    doc.save(out/'TeachMate-AI-Operator-Manual.docx')
+
+def report(c,out):
+    def split_hash(value): return value[:32]+'\n'+value[32:]
+    doc=style_doc('TeachMate AI  |  Engineering report')
+    title(doc,'TeachMate AI Engineering Report',f"IMRAD  |  Engineering candidate {c['version']}  |  30 November 2026")
+    body(doc,'Engineering verification passed on the exact candidate identified below. This report records the tested behavior and separates automated verification from operator and deployment acceptance. It does not promote the protected baseline.')
+    table(doc,['Identity','Recorded value'],[
+      ['Source commit',c['sourceCommit']],['Source tree',c['sourceTree']],['Protected main',c['protectedMain']],['GitHub run',str(c['runId'])],['Candidate status','ENGINEERING PASS / NOT PROMOTED']
+    ],[1.62,5.22])
+    heading(doc,'Introduction')
+    body(doc,'TeachMate AI is a local-first web application for teachers preparing lesson plans, multiple-choice assessments, worksheets and study reviewers. The development objective is reliable local operation, recoverable teacher data, reviewed output and a traceable continuation process. The current milestone adds portable package integrity checks and an automated recovery rehearsal to a previously verified generation security boundary.')
+    heading(doc,'Methods')
+    body(doc,'The protected alpha.11 baseline was preserved. The development candidate was built from locked dependencies in GitHub Actions on Node.js 22. Linux hosted tests include API/LDC regressions, real isolated Redis, independent DOCX package checks, archive verification, relocated production HTTP, Chromium browser workflows and persistent browser recovery. Windows hosted tests build and relocate a separate x64 package, verify its inventoried files, exercise HTTP/assets and stop the process.')
+    body(doc,'Tests use mock responses or no provider credentials. The Redis service is isolated. The recovery rehearsal uses synthetic lesson records and two independent extractions of the same candidate, plus a fresh browser profile. No paid AI call, public deployment, real learner record or physical-device approval is part of these checks.')
+    doc.add_page_break()
+    heading(doc,'Results')
+    table(doc,['Engineering gate','Evidence','Result'],[
+      ['Node application and LDC',f"{c['nodeRegressions']}/{c['nodeRegressions']} regressions",'PASS'],
+      ['Python contracts',f"{c['pythonRegressions']}/{c['pythonRegressions']} tests",'PASS'],
+      ['Redis admission',f"{c['redisIntegration']}/{c['redisIntegration']} integration tests",'PASS'],
+      ['Production dependency audit','0 vulnerabilities reported at run time','PASS'],
+      ['Type checking / lint / build','Locked exact-source Linux build','PASS'],
+      ['Linux candidate',f"{c['linux']['verifiedFiles']:,} inventoried files; HTTP, signed mock network, browser",'PASS'],
+      ['Windows candidate',f"{c['windows']['verifiedFiles']:,} inventoried files; HTTP/assets, shutdown",'PASS'],
+      ['Extracted integrity','Offline check and startup refusal after corruption; post-use check','PASS'],
+      ['Browser recovery','Profile persistence, fallback, import, duplicate/conflict preservation','PASS']
+    ],[2.12,3.82,.90],center=(2,))
+    sub(doc,'Candidate artifacts')
+    table(doc,['Artifact','ID','Outer archive SHA-256'],[
+      ['Linux x64',str(c['linux']['artifactId']),split_hash(c['linux']['artifactSha256'])],
+      ['Windows x64',str(c['windows']['artifactId']),split_hash(c['windows']['artifactSha256'])],
+    ],[1.11,1.23,4.50])
+    body(doc,'The artifact-level SHA-256 is distinct from the inner portable ZIP sidecar hash. Download from the successful workflow below; verify the inner ZIP and the extracted manifest. CI-generated artifacts have limited retention.')
+    body(doc,'https://github.com/villartadh/TeachMate-AI/actions/runs/'+str(c['runId']))
+    doc.add_page_break()
+    heading(doc,'Discussion')
+    body(doc,'The results support controlled local engineering use of the exact candidate. The integrity verifier detects changes to inventoried files before starting the server, but it does not provide digital signature validation or anti-malware scanning. Browser-origin storage remains unencrypted; backups must be kept private. The signed gateway and Redis admission path were validated in an isolated environment, not an operational public network.')
+    body(doc,'The local workspace could not run Chromium because of runtime restrictions. Hosted Chromium completed both browser acceptance and the recovery rehearsal. The rehearsal does not establish cross-version schema migration or use on the intended physical Windows PC. The independent Word-package checks validate document structure, not actual native Microsoft Word layout.')
+    heading(doc,'Acceptance matrix')
+    table(doc,['Remaining gate','Status'],[
+      ('Physical Windows operator use','NOT RUN'),('Native Microsoft Word layout','NOT RUN'),('Cross-version migration','NOT RUN'),('Live AI provider and billing','NOT RUN'),('Production gateway/login, TLS, Redis operational durability, monitoring and spending controls','NOT RUN')
+    ],[5.36,1.48],center=(1,))
+    heading(doc,'Conclusion and continuation')
+    body(doc,'Preserve the exact candidate folders and verified source. Keep protected main unchanged. Use the operator manual and recovery procedures, and reconcile all applicable manual acceptance evidence before any promotion. Live provider access and public deployment require authorization. The existing scheduled development workflow can continue source-level verification without routine operator intervention.')
+    sub(doc,'Evidence')
+    body(doc,'GitHub Actions run '+str(c['runId'])+' (Linux job '+str(c['linux']['jobId'])+'; Windows job '+str(c['windows']['jobId'])+'). Repository docs/evidence/operator-recovery-local-2026-11-30.md records supplemental local LDC and package verification.')
+    doc.save(out/'TeachMate-AI-Engineering-Report.docx')
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('candidate',type=Path)
+    args=p.parse_args()
+    c=json.loads((args.candidate/'candidate.json').read_text(encoding='utf-8'))
+    manual(c,args.candidate);report(c,args.candidate)
