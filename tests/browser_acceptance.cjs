@@ -139,6 +139,70 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  const rubricBytes=fs.readFileSync(rubPath);assert.ok(rubricBytes.includes(Buffer.from('Kabuuang iskor: ____ / 8')));assert.ok(rubricBytes.includes(Buffer.from('Kumpleto at may halimbawa')));
  await page.setViewportSize({width:320,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'populated rubric mobile overflow');
  console.log('PASS offline and mock-generated rubric, scoring validation, teacher review, localized Word and mobile draft');
+ // The page is fully loaded before its browser context is taken offline.
+ // Manual authoring and Blob downloads must work with *all* networking disabled.
+ const manual=await browser.newPage({viewport:{width:320,height:844},acceptDownloads:true});
+ let manualRequests=0;
+ await manual.route('**/api/generate-*',route=>{manualRequests++;return route.abort()});
+ const storage=async()=>manual.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+ const openManual=async(route,countLabel,language)=>{
+  await manual.context().setOffline(false);
+  await manual.goto('http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
+  await manual.context().setOffline(true);
+  await manual.getByLabel('Topic',{exact:true}).fill('Manual classroom fixture');
+  await manual.getByLabel('Learning competency').fill('Identify word types');
+  await manual.getByLabel(countLabel).fill('2');await manual.getByLabel('Language',{exact:true}).selectOption(language);
+ };
+ const wordDownload=async(name,filename)=>{
+  const waiting=manual.waitForEvent('download');await manual.getByRole('button',{name,exact:true}).click();
+  const file=await waiting;assert.equal(file.suggestedFilename(),filename);const path=await file.path();validateWord(path);return fs.readFileSync(path);
+ };
+ const has=(data,value)=>data.includes(Buffer.from(value));
+ const group=(name)=>manual.getByRole('group',{name,exact:true});
+ const verifyWidth=async()=>assert.ok(await manual.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'populated manual mobile overflow');
+ await openManual('/assessment','Question count','Filipino');const beforeManual=await storage();
+ await manual.getByLabel('Question count').fill('51');await manual.getByRole('button',{name:'Create blank quiz'}).click();assert.ok(await manual.locator('main').getByRole('alert').isVisible());assert.equal(await manual.getByRole('heading',{name:'Review blank assessment'}).count(),0);
+ await manual.getByLabel('Question count').fill('2');await manual.getByRole('button',{name:'Create blank quiz'}).click();await manual.getByRole('heading',{name:'Review blank assessment'}).waitFor();
+ const quizReview=manual.getByRole('checkbox'),quizStudent=manual.getByRole('button',{name:'Download student Word'}),save=manual.getByRole('button',{name:'Save edits'});
+ assert.equal(await quizReview.isEnabled(),false);assert.equal(await quizStudent.isEnabled(),false);
+ for(let i=1;i<=2;i++){
+  const q=group('Question '+i);assert.equal(await q.getByLabel('Correct answer',{exact:true}).inputValue(),'-1');
+  await q.getByLabel('Question text',{exact:true}).fill('Question '+i+' about nouns');
+  for(const letter of 'ABCD')await q.getByLabel('Choice '+letter,{exact:true}).fill('Choice '+letter+' for '+i);
+ }
+ await save.click();assert.ok(await manual.locator('main').getByRole('alert').isVisible());assert.equal(await quizReview.isEnabled(),false);
+ await group('Question 1').getByLabel('Correct answer',{exact:true}).selectOption('1');await group('Question 2').getByLabel('Correct answer',{exact:true}).selectOption('2');
+ await group('Question 2').getByLabel('Question text',{exact:true}).fill(' question 1 about nouns ');await save.click();assert.ok(await manual.locator('main').getByRole('alert').isVisible());
+ await group('Question 2').getByLabel('Question text',{exact:true}).fill('Question 2 about nouns');await verifyWidth();await save.click();
+ await manual.getByRole('heading',{name:'Manual classroom fixture'}).waitFor();assert.equal(await quizStudent.isEnabled(),false);await quizReview.check();
+ await manual.getByLabel('Language',{exact:true}).selectOption('English');
+ const blankStudent=await wordDownload('Download student Word','assessment-student.docx'),blankTeacher=await wordDownload('Download teacher Word','assessment-teacher.docx');
+ assert.ok(has(blankStudent,'Pangalan:')&&!has(blankStudent,'Susi sa Pagwawasto'));assert.ok(has(blankTeacher,'Susi sa Pagwawasto')&&has(blankTeacher,'1. B')&&has(blankTeacher,'2. C'));
+ const blankText=manual.waitForEvent('download');await manual.getByRole('button',{name:'Download teacher copy',exact:true}).click();assert.match(fs.readFileSync(await (await blankText).path(),'utf8'),/Susi sa Pagwawasto\n1\. B\n2\. C/);
+ await manual.getByRole('button',{name:'Edit assessment'}).click();assert.equal(await quizStudent.isEnabled(),false);await group('Question 1').getByLabel('Question text',{exact:true}).fill('Revised question one');await save.click();assert.equal(await quizStudent.isEnabled(),false);
+ await quizReview.check();await manual.getByRole('button',{name:'Create blank quiz'}).click();assert.equal(await quizReview.isEnabled(),false);await manual.getByRole('button',{name:'Cancel edits'}).click();assert.equal(await quizStudent.count(),0);assert.equal(await storage(),beforeManual);
+ console.log('PASS offline manual quiz, explicit answers, duplicate refusal, review, language and answer-key isolation');
+
+ await openManual('/worksheet','Activity count','English');await manual.getByRole('button',{name:'Create blank worksheet'}).click();
+ const wsReview=manual.getByRole('checkbox'),wsStudent=manual.getByRole('button',{name:'Download student Word'});
+ assert.equal(await manual.getByLabel('Instructions',{exact:true}).inputValue(),'Complete the following activities.');assert.equal(await wsReview.isEnabled(),false);
+ for(let i=1;i<=2;i++){await group('Activity '+i).getByLabel('Activity text',{exact:true}).fill('Manual activity '+i);await group('Activity '+i).getByLabel('Expected answer',{exact:true}).fill('PRIVATE ANSWER '+i)}
+ await group('Activity 2').getByLabel('Activity text',{exact:true}).fill(' manual activity 1 ');assert.equal(await wsReview.isEnabled(),false);
+ await group('Activity 2').getByLabel('Activity text',{exact:true}).fill('Manual activity 2');await verifyWidth();await wsReview.check();
+ await manual.getByLabel('Language',{exact:true}).selectOption('Filipino');const sWord=await wordDownload('Download student Word','worksheet-student.docx'),tWord=await wordDownload('Download teacher Word','worksheet-teacher.docx');
+ assert.ok(has(sWord,'Name:')&&!has(sWord,'PRIVATE ANSWER')&&!has(sWord,'Answer Key'));assert.ok(has(tWord,'Answer Key')&&has(tWord,'PRIVATE ANSWER 1')&&has(tWord,'PRIVATE ANSWER 2'));
+ await group('Activity 1').getByLabel('Expected answer',{exact:true}).fill('Revised answer');assert.equal(await wsStudent.isEnabled(),false);await wsReview.check();await group('Activity 1').getByLabel('Expected answer',{exact:true}).fill('');assert.equal(await wsReview.isEnabled(),false);assert.equal(await storage(),beforeManual);
+ console.log('PASS offline manual worksheet, localized defaults, duplicate and blank refusal, review and answer-key isolation');
+
+ await openManual('/reviewer','Concept count','Filipino');await manual.getByRole('button',{name:'Create blank reviewer'}).click();
+ const rvReview=manual.getByRole('checkbox'),rvExport=manual.getByRole('button',{name:'Download reviewer Word'});assert.equal(await rvReview.isEnabled(),false);
+ for(let i=1;i<=2;i++){await group('Concept '+i).getByLabel('Concept text',{exact:true}).fill('Konsepto '+i);await group('Concept '+i).getByLabel('Explanation',{exact:true}).fill('Paliwanag '+i)}
+ assert.equal(await rvReview.isEnabled(),false);await manual.getByLabel('Overview',{exact:true}).fill('Balik-aral sa pangngalan');await group('Concept 2').getByLabel('Concept text',{exact:true}).fill(' konsepto 1 ');assert.equal(await rvReview.isEnabled(),false);
+ await group('Concept 2').getByLabel('Concept text',{exact:true}).fill('Konsepto 2');await verifyWidth();assert.equal(await rvExport.isEnabled(),false);await rvReview.check();
+ const rvWord=await wordDownload('Download reviewer Word','reviewer.docx');assert.ok(has(rvWord,'Balik-aral sa pangngalan')&&has(rvWord,'Paliwanag 2'));
+ await group('Concept 2').getByLabel('Explanation',{exact:true}).fill('Bagong paliwanag');assert.equal(await rvExport.isEnabled(),false);await rvReview.check();await manual.getByRole('button',{name:'Create blank reviewer'}).click();assert.equal(await rvReview.isEnabled(),false);assert.equal(await storage(),beforeManual);
+ assert.equal(manualRequests,0);await manual.context().setOffline(false);await manual.close();
+ console.log('PASS offline manual reviewer, completeness, duplicate refusal, review reset, Word export and no generation requests or storage writes');
  for(const route of ['/assessment','/worksheet','/reviewer','/rubric']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
  console.log('PASS shared teacher form responsive checks');
  }finally{await browser.close();}
