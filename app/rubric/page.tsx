@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {AuthoringActions,ToolkitNavigation} from "@/app/components/toolkit-actions";
+import {AuthoringActions,ToolkitNavigation,confirmDraftReplacement} from "@/app/components/toolkit-actions";
 import {TeacherFields,teacherField} from "@/app/components/teacher-fields";
 import {blankRubric,parseRubric,parseRubricRequest,RUBRIC_MIN_CRITERIA,RUBRIC_MAX_CRITERIA,RUBRIC_SCORES,rubricMaximum,type Rubric} from "@/lib/rubric";
 import {rubricDocx} from "@/lib/rubric-docx";
@@ -16,13 +16,15 @@ export default function RubricPage(){
   if(busy)return;
   const parsed=input();
   if(!parsed){setError("Enter valid rubric details, a performance task and 2–8 criteria.");return;}
+  if(!confirmDraftReplacement(!!draft))return;
   setError("");setDraftLanguage(parsed.language);edit(blankRubric(parsed));
  }
  async function generate(e:React.SubmitEvent<HTMLFormElement>){
   e.preventDefault();if(busy)return;
   const parsed=input();
   if(!parsed){setError("Enter valid rubric details, a performance task and 2–8 criteria.");return;}
-  setBusy(true);setError("");setReviewed(false);
+  if(!confirmDraftReplacement(!!draft))return;
+  setBusy(true);setError("");
   try{
    const response=await fetch("/api/generate-rubric",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(parsed)});
    const data=await response.json();

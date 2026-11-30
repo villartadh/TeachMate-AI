@@ -103,6 +103,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  const word=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const w=await word;assert.equal(w.suggestedFilename(),'assessment-student.docx');await w.path();validateWord(await w.path());const bytes=fs.readFileSync(await w.path());assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(bytes.includes(Buffer.from('Alin ang pangngalan?')));assert.ok(!bytes.includes(Buffer.from('Susi sa Pagwawasto')));
  const teacherWord=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();const twPath=await (await teacherWord).path();validateWord(twPath);assert.ok(fs.readFileSync(twPath).includes(Buffer.from('Susi sa Pagwawasto')));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ // A failed replacement must retain reviewed material and its export permission.
+ await page.route('**/api/generate-assessment',r=>r.fulfill({status:503,json:{success:false,error:'Synthetic assessment provider failure'}}),{times:1});
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Generate assessment'}).click();
+ await page.getByText('Synthetic assessment provider failure',{exact:true}).waitFor();
+ assert.ok(await page.getByRole('checkbox').isChecked());
+ assert.ok(await page.getByRole('button',{name:'Download student Word'}).isEnabled());
+ assert.ok(await page.getByText('Alin ang pangngalan?',{exact:true}).isVisible());
+ console.log('PASS reviewed assessment preserved after failed replacement');
  console.log('PASS mobile assessment generation, editing, review and downloads');
  const desktop=await browser.newPage({viewport:{width:1366,height:768},acceptDownloads:true});
  const fixture={learningCompetency:'Identify nouns',objectives:['Identify nouns'],learnerContext:'Grade 5 learners',materials:['Paper'],preLesson:'Review',learningExperience:'Discuss nouns',guidedPractice:'Examples',independentPractice:'Exercises',assessment:'Quiz',assignment:'Homework',remediation:'Review examples',enrichment:'More examples'};
@@ -260,6 +269,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert.equal(await rubricReview.isEnabled(),true);assert.equal(await rubricExport.isEnabled(),false);
  await rubricReview.check();const blankWord=page.waitForEvent('download');await rubricExport.click();const blankPath=await (await blankWord).path();validateWord(blankPath);assert.ok(fs.readFileSync(blankPath).includes(Buffer.from('Total score: ____ / 8')));
  await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('Filipino');
+ page.once('dialog',d=>d.accept());
  await page.getByRole('button',{name:'Generate rubric'}).click();await page.getByLabel('Rubric title').waitFor();
  await page.waitForFunction(()=>document.querySelector('input')&&Array.from(document.querySelectorAll('input')).some(el=>el.value==='Pagtatanghal'));
  assert.equal(rubricCalls,1);assert.equal(await rubricExport.isEnabled(),false);
@@ -314,7 +324,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert.ok(has(blankStudent,'Pangalan:')&&!has(blankStudent,'Susi sa Pagwawasto'));assert.ok(has(blankTeacher,'Susi sa Pagwawasto')&&has(blankTeacher,'1. B')&&has(blankTeacher,'2. C'));
  const blankText=manual.waitForEvent('download');await manual.getByRole('button',{name:'Download teacher copy',exact:true}).click();assert.match(fs.readFileSync(await (await blankText).path(),'utf8'),/Susi sa Pagwawasto\n1\. B\n2\. C/);
  await manual.getByRole('button',{name:'Edit assessment'}).click();assert.equal(await quizStudent.isEnabled(),false);await group('Question 1').getByLabel('Question text',{exact:true}).fill('Revised question one');await save.click();assert.equal(await quizStudent.isEnabled(),false);
- await quizReview.check();await manual.getByRole('button',{name:'Create blank quiz'}).click();assert.equal(await quizReview.isEnabled(),false);await manual.getByRole('button',{name:'Cancel edits'}).click();assert.equal(await quizStudent.count(),0);assert.equal(await storage(),beforeManual);
+ await quizReview.check();
+ // Declining either replacement preserves the reviewed assessment and performs no provider call.
+ manual.once('dialog',async d=>{assert.match(d.message(),/Replace the current draft/);await d.dismiss();});
+ await manual.getByRole('button',{name:'Create blank quiz'}).click();
+ assert.ok(await quizReview.isChecked());assert.ok(await quizStudent.isEnabled());
+ manual.once('dialog',d=>d.dismiss());
+ await manual.getByRole('button',{name:'Generate assessment'}).click();
+ assert.ok(await quizReview.isChecked());assert.ok(await quizStudent.isEnabled());assert.equal(manualRequests,0);
+ manual.once('dialog',d=>d.accept());await manual.getByRole('button',{name:'Create blank quiz'}).click();assert.equal(await quizReview.isEnabled(),false);await manual.getByRole('button',{name:'Cancel edits'}).click();assert.equal(await quizStudent.count(),0);assert.equal(await storage(),beforeManual);
  console.log('PASS offline manual quiz, explicit answers, duplicate refusal, review, language and answer-key isolation');
 
  await openManual('/worksheet','Activity count','English');await manual.getByRole('button',{name:'Create blank worksheet'}).click();
@@ -334,7 +352,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert.equal(await rvReview.isEnabled(),false);await manual.getByLabel('Overview',{exact:true}).fill('Balik-aral sa pangngalan');await group('Concept 2').getByLabel('Concept text',{exact:true}).fill(' konsepto 1 ');assert.equal(await rvReview.isEnabled(),false);
  await group('Concept 2').getByLabel('Concept text',{exact:true}).fill('Konsepto 2');await verifyWidth();assert.equal(await rvExport.isEnabled(),false);await rvReview.check();
  const rvWord=await wordDownload('Download reviewer Word','reviewer.docx');assert.ok(has(rvWord,'Balik-aral sa pangngalan')&&has(rvWord,'Paliwanag 2'));
- await group('Concept 2').getByLabel('Explanation',{exact:true}).fill('Bagong paliwanag');assert.equal(await rvExport.isEnabled(),false);await rvReview.check();await manual.getByRole('button',{name:'Create blank reviewer'}).click();assert.equal(await rvReview.isEnabled(),false);assert.equal(await storage(),beforeManual);
+ await group('Concept 2').getByLabel('Explanation',{exact:true}).fill('Bagong paliwanag');assert.equal(await rvExport.isEnabled(),false);await rvReview.check();manual.once('dialog',d=>d.accept());await manual.getByRole('button',{name:'Create blank reviewer'}).click();assert.equal(await rvReview.isEnabled(),false);assert.equal(await storage(),beforeManual);
  assert.equal(manualRequests,0);await manual.context().setOffline(false);await manual.close();
  console.log('PASS offline manual reviewer, completeness, duplicate refusal, review reset, Word export and no generation requests or storage writes');
  for(const route of ['/assessment','/worksheet','/reviewer','/rubric']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
@@ -363,6 +381,22 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    if(route==='/rubric')await guardPage.getByLabel('Performance task').fill('Explain noun types');
    await manual.click();
    const checkbox=guardPage.getByRole('checkbox');await checkbox.waitFor();
+   if(route!=='/assessment'){
+    const title=guardPage.getByLabel(route==='/worksheet'?'Worksheet title':route==='/reviewer'?'Reviewer title':'Rubric title',{exact:true});
+    await title.fill('Preserved teacher draft');
+    let requests=0;
+    await guardPage.route('**/api/generate-*',async r=>{requests++;await r.fulfill({status:503,json:{success:false,error:'Synthetic provider failure'}})});
+    guardPage.once('dialog',async d=>{assert.match(d.message(),/Replace the current draft/);await d.dismiss();});
+    await manual.click();assert.equal(await title.inputValue(),'Preserved teacher draft');
+    guardPage.once('dialog',d=>d.dismiss());
+    await ai.click();assert.equal(await title.inputValue(),'Preserved teacher draft');assert.equal(requests,0);
+    guardPage.once('dialog',d=>d.accept());
+    await ai.click();await guardPage.getByText('Synthetic provider failure',{exact:true}).waitFor();
+    assert.equal(requests,1);assert.equal(await title.inputValue(),'Preserved teacher draft');
+    await guardPage.unroute('**/api/generate-*');
+    guardPage.once('dialog',d=>d.accept());
+    await manual.click();assert.notEqual(await title.inputValue(),'Preserved teacher draft');
+   }
    let dismissed=false;
    guardPage.once('dialog',async d=>{dismissed=true;assert.match(d.message(),/Drafts are not saved/);await d.dismiss();});
    await guardPage.getByRole('link',{name:'Dashboard',exact:true}).click();

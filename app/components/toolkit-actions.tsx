@@ -8,6 +8,11 @@ export function ToolkitNavigation({hasWork}:{hasWork:boolean}){
  }} className="inline-flex min-h-11 items-center text-blue-700 underline">Dashboard</Link>;
 }
 
+// Call only from a user-initiated replacement action. No draft is changed here.
+export function confirmDraftReplacement(hasDraft:boolean):boolean{
+ return !hasDraft||window.confirm("Replace the current draft? Export anything you need before starting a new one.");
+}
+
 type ActionsProps={busy:boolean;manualLabel:string;generateLabel:string;onManual:()=>void};
 export function AuthoringActions({busy,manualLabel,generateLabel,onManual}:ActionsProps){
  return <div className="space-y-3">

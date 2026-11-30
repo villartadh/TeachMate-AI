@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {AuthoringActions,ToolkitNavigation} from "@/app/components/toolkit-actions";
+import {AuthoringActions,ToolkitNavigation,confirmDraftReplacement} from "@/app/components/toolkit-actions";
 import {TeacherFields,teacherField} from "@/app/components/teacher-fields";
 import {createBlankWorksheet} from "@/lib/blank-toolkit";
 import {parseWorksheet,type Worksheet} from "@/lib/worksheet";
@@ -15,10 +15,11 @@ export default function WorksheetPage(){
   if(busy)return;
   const blank=createBlankWorksheet({gradeLevel,subject,topic,competency,count,language});
   if(!blank){setError("Enter valid worksheet details and a count of 1–50.");return;}
+  if(!confirmDraftReplacement(!!draft))return;
   setError("");setGeneratedLanguage(blank.language);edit(blank.draft);
  }
  async function generate(e:React.SubmitEvent<HTMLFormElement>){
- e.preventDefault();if(busy)return;setBusy(true);setError("");setReviewed(false);
+ e.preventDefault();if(busy||!confirmDraftReplacement(!!draft))return;setBusy(true);setError("");
  try{const r=await fetch("/api/generate-worksheet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gradeLevel,subject,topic,competency,count,language})});const data=await r.json();if(!r.ok||!data.success)throw Error(data.error||"Generation failed.");const w=parseWorksheet(data.worksheet,count);if(!w)throw Error("Invalid worksheet.");setGeneratedLanguage(language);edit(w);}catch(e){setError(e instanceof Error?e.message:"Generation failed.");}finally{setBusy(false);}
  }
  function download(key:boolean){

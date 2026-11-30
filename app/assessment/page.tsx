@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {AuthoringActions,ToolkitNavigation} from "@/app/components/toolkit-actions";
+import {AuthoringActions,ToolkitNavigation,confirmDraftReplacement} from "@/app/components/toolkit-actions";
 import {TeacherFields,teacherField} from "@/app/components/teacher-fields";
 import {createBlankAssessment} from "@/lib/blank-toolkit";
 import {assessmentDocx} from "@/lib/assessment-docx";
@@ -23,11 +23,13 @@ export default function AssessmentPage(){
   if(busy||draft)return;
   const blank=createBlankAssessment({gradeLevel,subject,topic,competency,count,language});
   if(!blank){setError("Enter valid quiz details and a question count of 1–50.");return;}
+  if(!confirmDraftReplacement(!!assessment))return;
   setError("");setEditError("");setGeneratedLanguage(blank.language);setAssessment(null);setDraft(blank.draft);setReviewed(false);
  }
  async function generate(e:React.SubmitEvent<HTMLFormElement>){
   e.preventDefault();if(busy||draft)return;
-  setBusy(true);setError("");setReviewed(false);
+  if(!confirmDraftReplacement(!!assessment))return;
+  setBusy(true);setError("");
   try{
    const response=await fetch("/api/generate-assessment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gradeLevel,subject,topic,competency,count,language})});
    const data=await response.json();
