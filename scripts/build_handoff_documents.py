@@ -97,6 +97,7 @@ def manual(c,out):
     compatible=bool(c.get('crossVersion'))
     rubric=bool(c.get('rubricCreator'))
     blank_toolkit=bool(c.get('blankToolkit'))
+    manual_lesson=bool(c.get('manualLessonPlanner'))
     doc=style_doc('TeachMate AI  |  Operator manual')
     title(doc,'TeachMate AI Operator Manual',f"Engineering candidate {c['version']}  |  Source {c['sourceCommit'][:7]}  |  {display_date(c)}")
     body(doc,"TeachMate AI prepares editable lesson plans, assessments, worksheets, reviewers"+(" and rubrics" if rubric else "")+" for Grades 4–6. This manual explains safe local operation, classroom review and recovery. This candidate has passed hosted engineering tests; it is not a promoted production release.")
@@ -106,7 +107,7 @@ def manual(c,out):
     numbered(doc,'3. On Windows, double-click VERIFY-TEACHMATE.cmd. On Linux run sh start-teachmate.sh --verify. A PASS reports the file count, version and source commit. If verification fails, use a fresh extraction; do not bypass the check.')
     numbered(doc,'4. Start START-TEACHMATE.cmd on Windows or sh start-teachmate.sh on Linux. Normal startup verifies the package again. Open http://127.0.0.1:3100 after the server is ready. Keep the terminal open, and use Ctrl+C to stop.')
     heading(doc,'2  Private AI configuration')
-    body(doc,'The dashboard and Lesson Library' + (", as well as blank quiz, worksheet, reviewer and rubric creation," if blank_toolkit else ", as well as blank rubric creation," if rubric else "") + ' work without an API key. AI generation requires a configured OpenAI key and may incur charges. Only with approved credentials and budget, create a private .env.local file beside start.cjs containing OPENAI_API_KEY=<your key>. Restart the app. Never share this file, enter credentials into lesson fields or expose local mode through a tunnel, proxy or public host.')
+    body(doc,'The dashboard and Lesson Library' + (", the blank ILAW/DLL Lesson Planner" if manual_lesson else "") + (", as well as blank quiz, worksheet, reviewer and rubric creation," if blank_toolkit else ", as well as blank rubric creation," if rubric else "") + ' work without an API key. AI generation requires a configured OpenAI key and may incur charges. Only with approved credentials and budget, create a private .env.local file beside start.cjs containing OPENAI_API_KEY=<your key>. Restart the app. Never share this file, enter credentials into lesson fields or expose local mode through a tunnel, proxy or public host.')
     sub(doc,'Offline verification and safe use')
     body(doc,'Offline verification starts no server and does not load private settings. It checks inventoried files, not every cache or extra file, and is not a digital signature. Trust the original download and checksum together. Keep learner identities out of prompts and backups.')
     doc.add_page_break()
@@ -114,9 +115,18 @@ def manual(c,out):
     body(doc,'On the dashboard, choose the appropriate tool. Use accurate grade level, subject, topic and learning competency. Check every generated result against your approved curriculum and classroom needs.')
     sub(doc,'Lesson Planner')
     numbered(doc,'1. Select Create Lesson. Choose Grade 4, 5 or 6, a subject, the topic and learning competency, and either ILAW or DLL format.')
-    numbered(doc,'2. Select Generate Lesson Plan. Review the learning objectives, materials, teaching activities, assessment and other sections. Edit the content and save edits before saving to the library.')
-    numbered(doc,'3. Select Save to Lesson Library. For a reopened lesson, Update saved lesson preserves its existing identity. The library provides Search topic, Grade, Subject and Format filters; use Load saved lessons or Refresh lessons to display records.')
-    numbered(doc,'4. Open in planner, then Open selected saved lesson to continue editing. In the library, Download Word exports an editable DOCX. Download printable HTML opens a document you can print or save as PDF using your browser.')
+    if manual_lesson:
+        numbered(doc,'2. Choose Create blank lesson to work without an API key, or Generate Lesson Plan only with approved AI credentials and budget. The loaded planner supports manual authoring when browser networking is disabled. Installation and offline navigation are not guaranteed.')
+        numbered(doc,'3. Fill every section. Use the objective and material add/remove controls for 1–20 entries in each list. Explain genuinely inapplicable sections. Choose Save Changes; invalid content stays in the editor until corrected. Cancel keeps the prior committed lesson or discards a new blank draft.')
+        numbered(doc,'4. Review the committed plan and choose Download Word (A4 DOCX) or Download printable HTML directly from the planner. These exports are structured lesson documents, not certified official curriculum templates. Open the DOCX in Word and review the print layout.')
+        numbered(doc,'5. Choose Save to Lesson Library to persist the lesson in this browser. In Lesson Library, filter or search and choose Open in planner, then Open selected saved lesson. Edit Lesson Plan, Save Changes and Update saved lesson preserve the existing saved ID. Unsaved work is not automatically persisted; confirm replacement only when it is safe to discard.')
+        body(doc,'The grade, subject, topic, competency and format are captured with the draft. Changing the selection fields alone does not update the open lesson. A failed AI generation preserves the open plan. Save your work before leaving or replacing it.')
+        doc.add_page_break()
+        heading(doc,'Classroom assessment and study tools')
+    else:
+        numbered(doc,'2. Select Generate Lesson Plan. Review the learning objectives, materials, teaching activities, assessment and other sections. Edit the content and save edits before saving to the library.')
+        numbered(doc,'3. Select Save to Lesson Library. For a reopened lesson, Update saved lesson preserves its existing identity. The library provides Search topic, Grade, Subject and Format filters; use Load saved lessons or Refresh lessons to display records.')
+        numbered(doc,'4. Open in planner, then Open selected saved lesson to continue editing. In the library, Download Word exports an editable DOCX. Download printable HTML opens a document you can print or save as PDF using your browser.')
     sub(doc,'Quiz Maker')
     if blank_toolkit:
         body(doc,'Choose Create Quiz. Fill the grade, subject, topic, competency, language and Question count (1–50). Choose Create blank quiz for manual authoring or Generate assessment with an authorized API key. Fill every question and distinct choice; explicitly select each correct answer. Save edits, check the review box and download the student or teacher text or Word copy. The student copy has no answer key.')
@@ -157,7 +167,7 @@ def manual(c,out):
       ['Node.js is missing','Install a compatible Node.js 22 LTS runtime and retry.'],
       ['Integrity check fails','Stop and re-extract the trusted ZIP into a new folder.'],
       ['Port 3100 is occupied','Stop the other instance. Changing the port changes the browser origin. Back up before changing it.'],
-      ['AI generation unavailable','Use local tools' + (" or create a blank quiz, worksheet, reviewer or rubric" if blank_toolkit else " or Create blank rubric" if rubric else "") + '; configure a key only with approved budget. Check request fields; never share the key.'],
+      ['AI generation unavailable','Use local tools' + (" or create a blank lesson, quiz, worksheet, reviewer or rubric" if manual_lesson else " or create a blank quiz, worksheet, reviewer or rubric" if blank_toolkit else " or Create blank rubric" if rubric else "") + '; configure a key only with approved budget. Check request fields; never share the key.'],
       ['Word export or layout issue','Keep the file and note the symptom. Native Microsoft Word acceptance is pending.']
     ],[2.0,4.84])
     body(doc,'Physical Windows acceptance, native Microsoft Word layout, live provider acceptance and deployment approval are separate. See the engineering report for the exact source and tests.')
@@ -167,6 +177,7 @@ def report(c,out):
     compatible=bool(c.get('crossVersion'))
     rubric=bool(c.get('rubricCreator'))
     blank_toolkit=bool(c.get('blankToolkit'))
+    manual_lesson=bool(c.get('manualLessonPlanner'))
     def split_hash(value): return value[:32]+'\n'+value[32:]
     doc=style_doc('TeachMate AI  |  Engineering report')
     title(doc,'TeachMate AI Engineering Report',f"IMRAD  |  Engineering candidate {c['version']}  |  {display_date(c)}")
@@ -175,7 +186,9 @@ def report(c,out):
       ['Source commit',c['sourceCommit']],['Source tree',c['sourceTree']],['Protected main',c['protectedMain']],['GitHub run',str(c['runId'])],['Candidate status','ENGINEERING PASS / NOT PROMOTED']
     ],[1.62,5.22])
     heading(doc,'Introduction')
-    if blank_toolkit:
+    if manual_lesson:
+        body(doc,'TeachMate AI is a local-first classroom preparation application. Alpha.15 extends key-free authoring to editable ILAW and DLL lesson plans, with required-section validation, list editing, explicit browser-library persistence, stable record identity and direct A4 Word and HTML export. The prior assessment and rubric toolkit and storage/backup schema 1 remain intact.')
+    elif blank_toolkit:
         body(doc,'TeachMate AI is a local-first application for classroom material preparation. Alpha.14 extends key-free authoring to quizzes, worksheets and reviewers, with editable drafts, explicit correct answers, validation, review and localized student/teacher exports. Existing rubric creation and Lesson Library storage and backup schema 1 remain intact.')
     elif rubric:
         body(doc,'TeachMate AI is a local-first application for classroom material preparation. Alpha.13 adds an analytic rubric creator with AI-assisted and key-free blank drafts, editable criteria and four levels, equal-weight scoring, review before export, and A4 Word scoring sheets. The milestone extends the teacher toolkit without changing Lesson Library storage or backup schema 1.')
@@ -199,7 +212,7 @@ def report(c,out):
       ['Windows candidate',f"{c['windows']['verifiedFiles']:,} inventoried files; HTTP/assets, shutdown",'PASS'],
       ['Extracted integrity','Offline check and startup refusal after corruption; post-use check','PASS'],
       ['Browser recovery','Distinct-version upgrade, preview/cancel, schema refusal, reverse restore and rollback' if compatible else 'Profile persistence, fallback, import, duplicate/conflict preservation','PASS'],
-      *([['Manual toolkit','Actual offline Chromium blank quiz, worksheet and reviewer; edit, review, localized exports and rubric regression','PASS']] if blank_toolkit else [['Rubric workflow','Blank and mock AI draft; scoring, review, localized Word and mobile','PASS']] if rubric else [])
+      *([['Manual lesson and toolkit','Disconnected loaded-page ILAW/DLL, validation, list editing, save/update, direct exports; prior toolkit regression','PASS']] if manual_lesson else [['Manual toolkit','Actual offline Chromium blank quiz, worksheet and reviewer; edit, review, localized exports and rubric regression','PASS']] if blank_toolkit else [['Rubric workflow','Blank and mock AI draft; scoring, review, localized Word and mobile','PASS']] if rubric else [])
     ],[2.12,3.82,.90],center=(2,))
     sub(doc,'Candidate artifacts')
     table(doc,['Artifact','ID','Outer archive SHA-256'],[
@@ -212,7 +225,9 @@ def report(c,out):
     heading(doc,'Discussion')
     body(doc,'The results support controlled local engineering use of the exact candidate. The integrity verifier detects changes to inventoried files before starting the server, but it does not provide digital signature validation or anti-malware scanning. Browser-origin storage remains unencrypted; backups must be kept private. The signed gateway and Redis admission path were validated in an isolated environment, not an operational public network.')
     if compatible:
-        if blank_toolkit:
+        if manual_lesson:
+            body(doc,'Run 46437010413 passed on the first candidate. Actual Chromium with networking disabled tested manual ILAW and DLL creation, required sections, objective/material lists, cancellation, direct exports, 320px layout, explicit save and stable ID/createdAt on update. No generation requests or storage writes before explicit save. Prior toolkit and mock generation workflows passed. Alpha.11 to alpha.15 upgrade, rollback and reverse restore passed with schema 1 unchanged. This does not establish official curriculum template compliance, offline installation, physical device acceptance or native Word layout.')
+        elif blank_toolkit:
             body(doc,'Run 46431555566 passed on the first candidate. Hosted Chromium tested loaded pages with networking disabled: blank quiz, worksheet and reviewer creation, explicit answer selection, validation, review reset and localized Word/text downloads with student/teacher answer isolation. No generation requests or browser storage writes occurred in the manual flows. Existing mock AI and rubric workflows passed. Actual alpha.11 to alpha.14 upgrade, rollback and reverse restores retained schema 1. These tests do not establish full offline installation, physical Windows use, native Word layout or curriculum suitability.')
         elif rubric:
             body(doc,'Initial run 46425910102 stopped at the populated descriptor exact-label lookup. Stable accessible names for descriptors and scoring instructions corrected the issue; run 46426438369 passed the complete browser sequence. Local Python checks validate A4 rubric structure, four score rows and total fields; hosted mock generation confirmed language persistence, duplicate refusal and review reset. The actual alpha.11 to alpha.13 compatibility rehearsal retained schema 1. Native Word layout and curriculum suitability are not established by these tests.')
