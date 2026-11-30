@@ -100,7 +100,17 @@ def create_archive(root, archive, identity):
     # than hashing a source file before a potentially separate read.
     with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for name, source in sorted(files.items()):
-            z.write(source, name)
+            # ZipFile.write normalizes arcname using the host OS. In Python
+            # 3.12 on Windows its in-memory original name can retain backslashes
+            # while the stored local header uses slashes. Use explicit portable
+            # names and regular-file attributes, then close/reopen before hashing.
+            info = zipfile.ZipInfo(name)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = (stat.S_IFREG | 0o644) << 16
+            with source.open("rb") as stream, z.open(info, "w", force_zip64=True) as target:
+                shutil.copyfileobj(stream, target)
+    with zipfile.ZipFile(archive, "a", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for name in sorted(files):
             with z.open(name) as stream:
                 manifest["files"][name] = digest(stream)
