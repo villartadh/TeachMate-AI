@@ -69,3 +69,16 @@ runtime artifact digests before producing reproducible separate ZIPs.
 Documentation-only development pushes no longer invoke runtime builds;
 runtime/workflow changes and pull requests retain the engineering gate.
 Hosted handoff publication pending. The prior alpha.11 records remain intact.
+
+Standalone handoff publication completed: workflow commit bc9b1e1, run
+46422922083, job 141862426222 all steps PASS. Source artifact 15379717872,
+handoff artifact 15379722784. Downloaded outer checksums, inner sidecars,
+all inventory hashes and byte-for-byte equality with independently built
+local ZIPs PASS. Candidate identity remains 898e2f3. See
+[evidence](evidence/alpha12-handoff-local-2026-11-30.md).
+
+One-time engineering workflow modification revalidation on bc9b1e1
+(run 46422921858): Linux 141862425833 PASS, Windows 141863474129 PASS.
+The next substantive implementation is the planned rubric creator, with
+bounded inputs, reviewed editable criteria/levels and structurally
+validated Word export. Manual/operational gates remain separate.
