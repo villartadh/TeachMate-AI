@@ -1,2 +1,2 @@
-# Native DOCX candidate
-Minimal OOXML package with stored ZIP entries, CRC32, A4 page geometry, XML escaping, Unicode text and all lesson fields. Source implementation only; package validation, Word interoperability, regression tests and UI integration NOT RUN. No promotion.
+# DOCX integration candidate
+Word download control and three regression cases for package parts, local CRC, content, Unicode, XML escaping and invalid input. Tests authored, NOT RUN. Independent ZIP/XML parsing, Word interoperability, full build and browser acceptance pending. No promotion.

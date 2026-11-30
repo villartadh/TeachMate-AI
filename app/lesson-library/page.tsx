@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { lessonExportHtml } from "@/lib/lesson-export";
+import { lessonExportDocx } from "@/lib/lesson-docx";
 import { createLessonLibrary, type SavedLesson } from "@/lib/lesson-library";
 
 export default function LessonLibraryPage() {
@@ -11,6 +12,17 @@ export default function LessonLibraryPage() {
   const [subject,setSubject]=useState("");
   const [format,setFormat]=useState("");
   const [message,setMessage]=useState("");
+  function downloadWord(record:SavedLesson) {
+    try {
+      const bytes=lessonExportDocx(record);
+      const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
+      const link=document.createElement("a");
+      link.href=url;
+      link.download="teachmate-lesson.docx";
+      try {document.body.appendChild(link);link.click();setMessage("Word document download requested.");}
+      finally {link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    } catch {setMessage("Unable to export Word document.");}
+  }
   function downloadLesson(record:SavedLesson) {
     try {
       const url=URL.createObjectURL(new Blob([lessonExportHtml(record)],{type:"text/html;charset=utf-8"}));
@@ -71,6 +83,6 @@ export default function LessonLibraryPage() {
       {([{label:"Grade",key:"gradeLevel",value:grade,set:setGrade},{label:"Subject",key:"subject",value:subject,set:setSubject},{label:"Format",key:"format",value:format,set:setFormat}] as const).map(f=><label key={f.key}>{f.label}<select className="block w-full rounded border bg-white p-2" value={f.value} onChange={e=>f.set(e.target.value)}><option value="">All</option>{Array.from(new Set(records.map(r=>r[f.key]))).sort().map(v=><option key={v}>{v}</option>)}</select></label>)}
     </div>
     {loaded&&visible.length===0&&<p className="mt-4">No matching lessons.</p>}
-    <div className="mt-4 space-y-3">{visible.map(r=><article key={r.id} className="rounded-xl bg-white p-4 shadow"><h2 className="font-bold">{r.topic}</h2><p>{r.gradeLevel} · {r.subject} · {r.format}</p><div className="mt-3 flex flex-wrap gap-4"><a className="text-blue-700 underline" href={"/lesson-planner?lesson="+encodeURIComponent(r.id)}>Open in planner</a><button type="button" onClick={()=>downloadLesson(r)}>Download printable HTML</button><button type="button" onClick={()=>change(r.id,"duplicate")}>Duplicate</button><button type="button" className="text-red-700" onClick={()=>change(r.id,"delete")}>Delete</button></div></article>)}</div>
+    <div className="mt-4 space-y-3">{visible.map(r=><article key={r.id} className="rounded-xl bg-white p-4 shadow"><h2 className="font-bold">{r.topic}</h2><p>{r.gradeLevel} · {r.subject} · {r.format}</p><div className="mt-3 flex flex-wrap gap-4"><a className="text-blue-700 underline" href={"/lesson-planner?lesson="+encodeURIComponent(r.id)}>Open in planner</a><button type="button" onClick={()=>downloadLesson(r)}>Download printable HTML</button><button type="button" onClick={()=>downloadWord(r)}>Download Word</button><button type="button" onClick={()=>change(r.id,"duplicate")}>Duplicate</button><button type="button" className="text-red-700" onClick={()=>change(r.id,"delete")}>Delete</button></div></article>)}</div>
   </div></main>;
 }
