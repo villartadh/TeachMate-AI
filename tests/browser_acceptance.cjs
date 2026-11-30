@@ -6,6 +6,9 @@ const assert=require('node:assert/strict');
  const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
  for(let i=0;i<60;i++){try{if((await page.request.get('http://127.0.0.1:3100')).ok())break;}catch{}await new Promise(r=>setTimeout(r,1000));}
  await page.goto('http://127.0.0.1:3100');
+ assert.equal(await page.title(),'TeachMate AI');
+ assert.ok(await page.getByRole('link',{name:'Lesson Library',exact:true}).isVisible());
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  await page.getByRole('link',{name:'Create Quiz'}).click();
  await page.getByRole('heading',{name:'Assessment Generator'}).waitFor();
  await page.getByLabel('Topic',{exact:true}).fill('Pangngalan');

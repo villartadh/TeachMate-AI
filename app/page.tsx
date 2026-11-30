@@ -1,137 +1,16 @@
 import Link from "next/link";
 
-export default function Home() {
-  return (
-    <main className="min-h-screen bg-slate-50">
-      
-      {/* Header */}
-      <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-
-          <div>
-            <h1 className="text-2xl font-bold text-blue-700">
-              TeachMate AI
-            </h1>
-
-            <p className="text-sm text-gray-500">
-              Your AI Teaching Assistant
-            </p>
-          </div>
-
-          <button className="rounded-lg border px-4 py-2 text-sm">
-            Profile
-          </button>
-
-        </div>
-      </header>
-
-
-      {/* Main Content */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-
-        <div className="text-center">
-
-          <h2 className="text-4xl font-bold text-gray-900">
-            What would you like to create?
-          </h2>
-
-          <p className="mx-auto mt-4 max-w-2xl text-gray-600">
-            Create lesson plans, worksheets, quizzes, and
-            learning materials with the help of AI.
-          </p>
-
-        </div>
-
-
-        {/* Tool Cards */}
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-
-          {/* Lesson Planner */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md">
-
-            <div className="text-4xl">
-              📚
-            </div>
-
-            <h3 className="mt-4 text-xl font-semibold">
-              Lesson Planner
-            </h3>
-
-            <p className="mt-2 text-sm text-gray-600">
-              Create structured lesson plans for your classes.
-            </p>
-
-            <Link
-                href="/lesson-planner"
-                className="mt-6 block w-full rounded-lg bg-blue-600 px-4 py-2 text-center text-white hover:bg-blue-700">
-                  Create Lesson
-            </Link>
-
-          </div>
-
-
-          {/* Worksheet */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md">
-
-            <div className="text-4xl">
-              📝
-            </div>
-
-            <h3 className="mt-4 text-xl font-semibold">
-              Worksheet Maker
-            </h3>
-
-            <p className="mt-2 text-sm text-gray-600">
-              Generate classroom worksheets and activities.
-            </p>
-
-            <Link href="/worksheet" className="mt-6 block w-full rounded-lg bg-blue-600 px-4 py-2 text-center text-white hover:bg-blue-700">Create Worksheet</Link>
-
-          </div>
-
-
-          {/* Quiz */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md">
-
-            <div className="text-4xl">
-              ❓
-            </div>
-
-            <h3 className="mt-4 text-xl font-semibold">
-              Quiz Maker
-            </h3>
-
-            <p className="mt-2 text-sm text-gray-600">
-              Create quizzes with answer keys.
-            </p>
-
-            <Link href="/assessment" className="mt-6 block w-full rounded-lg bg-blue-600 px-4 py-2 text-center text-white hover:bg-blue-700">Create Quiz</Link>
-
-          </div>
-
-
-          {/* Reviewer */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md">
-
-            <div className="text-4xl">
-              📖
-            </div>
-
-            <h3 className="mt-4 text-xl font-semibold">
-              Reviewer Maker
-            </h3>
-
-            <p className="mt-2 text-sm text-gray-600">
-              Turn learning materials into study reviewers.
-            </p>
-
-            <Link href="/reviewer" className="mt-6 block w-full rounded-lg bg-blue-600 px-4 py-2 text-center text-white hover:bg-blue-700">Create Reviewer</Link>
-
-          </div>
-
-        </div>
-
-      </section>
-    </main>
-  );
+const tools = [
+ {name:"Lesson Planner",description:"Prepare structured lesson plans for your classes.",href:"/lesson-planner",action:"Create Lesson",symbol:"01"},
+ {name:"Worksheet Maker",description:"Build classroom activities with expected answers.",href:"/worksheet",action:"Create Worksheet",symbol:"02"},
+ {name:"Quiz Maker",description:"Create multiple-choice assessments and answer keys.",href:"/assessment",action:"Create Quiz",symbol:"03"},
+ {name:"Reviewer Maker",description:"Prepare study guides with key concepts and explanations.",href:"/reviewer",action:"Create Reviewer",symbol:"04"},
+];
+export default function Home(){
+ return <main className="min-h-screen bg-slate-50 text-slate-900">
+ <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8"><div><h1 className="text-xl font-bold tracking-tight text-blue-800">TeachMate AI</h1><p className="text-sm text-slate-600">Your AI teaching assistant</p></div><Link href="/lesson-library" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100">Lesson Library</Link></div></header>
+ <section className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12"><p className="text-sm font-semibold text-blue-800">Teacher workspace</p><h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">What would you like to create?</h2><p className="mt-3 max-w-2xl text-slate-600">Prepare classroom materials, review AI-generated content, and export editable Word documents.</p>
+ <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{tools.map(tool=><article key={tool.href} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><span aria-hidden="true" className="mb-4 w-fit rounded-lg bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800">{tool.symbol}</span><h3 className="text-lg font-semibold">{tool.name}</h3><p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{tool.description}</p><Link href={tool.href} className="mt-5 rounded-lg bg-blue-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-blue-800">{tool.action}</Link></article>)}</div>
+ <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Your saved lessons</h2><p className="mt-2 text-sm text-slate-600">Lessons are stored in this browser. Download backups regularly to keep a separate copy.</p><Link href="/lesson-library" className="mt-3 inline-block font-semibold text-blue-800 underline">Open saved lessons</Link></section>
+ <p className="mt-6 text-sm text-slate-600">Review generated materials for accuracy and curriculum suitability before classroom use.</p></section></main>;
 }
