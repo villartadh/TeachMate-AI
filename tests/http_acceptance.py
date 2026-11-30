@@ -53,3 +53,14 @@ for payload, expected in [({}, 400), ({"gradeLevel":"Grade 5","subject":"Filipin
         print("PASS worksheet API", expected)
     else:
         raise AssertionError("Unexpected worksheet success without credentials")
+
+for payload, expected in [({}, 400), ({"gradeLevel":"Grade 5","subject":"Filipino","topic":"Pangngalan","competency":"Identify nouns","count":10,"language":"Filipino"},503)]:
+    request = urllib.request.Request(BASE + "/api/generate-reviewer", data=json.dumps(payload).encode(), headers={"Content-Type":"application/json"}, method="POST")
+    try:
+        urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        assert error.code == expected, error.code
+        assert json.loads(error.read()).get("success") is False
+        print("PASS reviewer API", expected)
+    else:
+        raise AssertionError("Unexpected reviewer success without credentials")

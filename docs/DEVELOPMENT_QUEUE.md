@@ -1,4 +1,5 @@
 # Queue
-1. Verify worksheet UI and browser gate; repair failures.
-2. Reviewer Maker.
-3. Native Word interoperability, live provider acceptance and release gates.
+1. Verify reviewer API and regression tests.
+2. Reviewer teacher interface, editable concepts, review and Word export, browser acceptance.
+3. Application-wide UI refinement and release hardening.
+4. Native Word interoperability and live provider acceptance.
