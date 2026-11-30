@@ -95,16 +95,17 @@ def display_date(c):
 
 def manual(c,out):
     compatible=bool(c.get('crossVersion'))
+    rubric=bool(c.get('rubricCreator'))
     doc=style_doc('TeachMate AI  |  Operator manual')
     title(doc,'TeachMate AI Operator Manual',f"Engineering candidate {c['version']}  |  Source {c['sourceCommit'][:7]}  |  {display_date(c)}")
-    body(doc,"TeachMate AI prepares editable lesson plans, assessments, worksheets and reviewers for Grades 4–6. This manual explains safe local operation, classroom review and recovery. This candidate has passed hosted engineering tests; it is not a promoted production release.")
+    body(doc,"TeachMate AI prepares editable lesson plans, assessments, worksheets, reviewers"+(" and rubrics" if rubric else "")+" for Grades 4–6. This manual explains safe local operation, classroom review and recovery. This candidate has passed hosted engineering tests; it is not a promoted production release.")
     heading(doc,'1  Install and start')
     numbered(doc,'1. Download the Windows x64 or Linux x64 package from the matching successful engineering workflow. The artifact contains the portable ZIP and its SHA-256 checksum. Verify the inner ZIP hash against its supplied checksum before extracting.')
     numbered(doc,'2. Extract the complete ZIP into a new folder. Keep the earlier verified folder intact. Install Node.js 22 LTS if missing. No project npm install is needed.')
     numbered(doc,'3. On Windows, double-click VERIFY-TEACHMATE.cmd. On Linux run sh start-teachmate.sh --verify. A PASS reports the file count, version and source commit. If verification fails, use a fresh extraction; do not bypass the check.')
     numbered(doc,'4. Start START-TEACHMATE.cmd on Windows or sh start-teachmate.sh on Linux. Normal startup verifies the package again. Open http://127.0.0.1:3100 after the server is ready. Keep the terminal open, and use Ctrl+C to stop.')
     heading(doc,'2  Private AI configuration')
-    body(doc,'The dashboard and Lesson Library work without an API key. Generation requires a configured OpenAI key and may incur charges. Only with approved credentials and budget, create a private .env.local file beside start.cjs containing OPENAI_API_KEY=<your key>. Restart the app. Never share this file, enter credentials into lesson fields or expose local mode through a tunnel, proxy or public host.')
+    body(doc,'The dashboard and Lesson Library' + (", as well as blank rubric creation," if rubric else "") + ' work without an API key. AI generation requires a configured OpenAI key and may incur charges. Only with approved credentials and budget, create a private .env.local file beside start.cjs containing OPENAI_API_KEY=<your key>. Restart the app. Never share this file, enter credentials into lesson fields or expose local mode through a tunnel, proxy or public host.')
     sub(doc,'Offline verification and safe use')
     body(doc,'Offline verification starts no server and does not load private settings. It checks inventoried files, not every cache or extra file, and is not a digital signature. Trust the original download and checksum together. Keep learner identities out of prompts and backups.')
     doc.add_page_break()
@@ -120,23 +121,36 @@ def manual(c,out):
     sub(doc,'Worksheet Maker and Reviewer Maker')
     body(doc,'Choose Create Worksheet or Create Reviewer. Complete the shared fields and Activity count or Concept count (1–50), then generate. Carefully check and edit the activities, expected answers, concepts or explanations. Check the applicable review box before exporting Word. Worksheets offer student and teacher copies; reviewers offer a reviewer Word copy.')
     body(doc,'Only saved lessons are stored in Lesson Library. Export quiz, worksheet and reviewer drafts before leaving their pages. Review Word layout before printing, especially student and teacher copies.')
+    if rubric:
+        doc.add_page_break()
+        heading(doc,'4  Rubric Creator')
+        body(doc,'Use this tool to describe observable performance and prepare a four-level classroom scoring guide. Rubrics use equal weights and are not saved automatically.')
+        numbered(doc,'1. Choose Create Rubric. Fill Grade level, Subject, Topic, Learning competency, and Performance task. Set Criterion count from 2 to 8 and select English or Filipino.')
+        numbered(doc,'2. Choose Create blank rubric to work without credentials or a provider call. Choose Generate rubric only with approved AI credentials and budget. The generated draft is editable, not a final classroom assessment.')
+        numbered(doc,'3. Enter or revise the rubric title, scoring instructions, four performance-level labels, criterion names and all four descriptors for each criterion. Every label and criterion name must be distinct; each criterion must have four different descriptors. Use observable, grade-appropriate language.')
+        numbered(doc,'4. Verify the displayed maximum score. Each criterion is worth up to 4 points; 2 criteria total 8 points, and 8 criteria total 32 points. The tool does not offer weighted criteria or zero-point levels.')
+        numbered(doc,'5. Check the classroom-use review box once all fields are complete and valid. Editing any draft field clears review. Choose Download rubric Word to export an editable A4 scoring sheet with blank learner and score fields, criterion tables, and a total.')
+        sub(doc,'Scoring example')
+        body(doc,'For a three-criterion performance task, the maximum is 12. If a learner earns 3, 4 and 2 points, the total is 9 of 12. Choose one level per criterion and apply the descriptors consistently.')
+        sub(doc,'Keep a copy and review before classroom use')
+        body(doc,'Export the draft before navigating away or replacing it. A later change to the generation language does not translate an existing draft; create a new draft when a different language is required. Review the exported document in Word before use.')
     doc.add_page_break()
-    heading(doc,'4  Backup and recovery')
+    heading(doc,'5  Backup and recovery' if rubric else '4  Backup and recovery')
     numbered(doc,'1. Open Lesson Library and choose Download backup. Keep the readable JSON privately outside the program folder. Verify the browser completed the download.')
     numbered(doc,'2. Before updating, export a backup and preserve the previous verified package. Stop the server; extract and verify the replacement in a new folder. Start it on the same URL and use the same browser profile. Load saved lessons to check the library.')
     numbered(doc,'3. If the new package fails, stop it and start the previous verified folder. Preserve browser data and backups. Do not overwrite programs, edit the manifest or clear browser storage.')
     if compatible:
         numbered(doc,'4. Choose Import backup and select the reviewed JSON. Read the preview: new lessons are added; already-saved IDs stay unchanged. Confirm only if correct, or cancel without changing data. A newer unsupported format is refused; use a compatible version. Repeat imports do not duplicate lessons.')
-        body(doc,'Alpha.11 and alpha.12 use the same storage and backup schema 1. Hosted tests verified both directions on a shared browser profile and fresh-profile restoration; keep your own prior folder and private backup.')
+        body(doc,f"{c['crossVersion']['previousVersion']} and {c['version']} use the same storage and backup schema 1. Hosted tests verified both directions on a shared browser profile and fresh-profile restoration; keep your own prior folder and private backup.")
     else:
         numbered(doc,'4. To recover into a fresh profile, choose Import backup, select the reviewed JSON and confirm. Import adds missing lesson IDs and does not overwrite existing records. Repeated imports do not duplicate them. Invalid backups are rejected.')
     body(doc,'The exact URL and browser profile determine where saved lesson data lives. A different port or browser profile may show an empty library. If current browser data is unreadable, preserve it and restore a reviewed backup in a separate profile.')
-    heading(doc,'5  Troubleshooting')
+    heading(doc,'6  Troubleshooting' if rubric else '5  Troubleshooting')
     table(doc,['Symptom','Safe action'],[
       ['Node.js is missing','Install a compatible Node.js 22 LTS runtime and retry.'],
       ['Integrity check fails','Stop and re-extract the trusted ZIP into a new folder.'],
       ['Port 3100 is occupied','Stop the other instance. Changing the port changes the browser origin. Back up before changing it.'],
-      ['AI generation unavailable','Use local tools; configure a key only with approved budget. Check request fields; never share the key.'],
+      ['AI generation unavailable','Use local tools' + (" or Create blank rubric" if rubric else "") + '; configure a key only with approved budget. Check request fields; never share the key.'],
       ['Word export or layout issue','Keep the file and note the symptom. Native Microsoft Word acceptance is pending.']
     ],[2.0,4.84])
     body(doc,'Physical Windows acceptance, native Microsoft Word layout, live provider acceptance and deployment approval are separate. See the engineering report for the exact source and tests.')
@@ -144,6 +158,7 @@ def manual(c,out):
 
 def report(c,out):
     compatible=bool(c.get('crossVersion'))
+    rubric=bool(c.get('rubricCreator'))
     def split_hash(value): return value[:32]+'\n'+value[32:]
     doc=style_doc('TeachMate AI  |  Engineering report')
     title(doc,'TeachMate AI Engineering Report',f"IMRAD  |  Engineering candidate {c['version']}  |  {display_date(c)}")
@@ -152,25 +167,29 @@ def report(c,out):
       ['Source commit',c['sourceCommit']],['Source tree',c['sourceTree']],['Protected main',c['protectedMain']],['GitHub run',str(c['runId'])],['Candidate status','ENGINEERING PASS / NOT PROMOTED']
     ],[1.62,5.22])
     heading(doc,'Introduction')
-    body(doc,'TeachMate AI is a local-first web application for teachers preparing lesson plans, multiple-choice assessments, worksheets and study reviewers. The development objective is reliable local operation, recoverable teacher data, reviewed output and a traceable continuation process. The current milestone adds portable package integrity checks and an automated recovery rehearsal to a previously verified generation security boundary.' if not compatible else 'TeachMate AI is a local-first web application for teachers preparing lesson plans, assessments, worksheets and study reviewers. Alpha.12 adds a non-destructive backup preview, clear newer-format refusal, and a distinct-version compatibility rehearsal while retaining localStorage schema 1.')
+    if rubric:
+        body(doc,'TeachMate AI is a local-first application for classroom material preparation. Alpha.13 adds an analytic rubric creator with AI-assisted and key-free blank drafts, editable criteria and four levels, equal-weight scoring, review before export, and A4 Word scoring sheets. The milestone extends the teacher toolkit without changing Lesson Library storage or backup schema 1.')
+    else:
+        body(doc,'TeachMate AI is a local-first web application for teachers preparing lesson plans, multiple-choice assessments, worksheets and study reviewers. The development objective is reliable local operation, recoverable teacher data, reviewed output and a traceable continuation process. The current milestone adds portable package integrity checks and an automated recovery rehearsal to a previously verified generation security boundary.' if not compatible else 'TeachMate AI is a local-first web application for teachers preparing lesson plans, assessments, worksheets and study reviewers. Alpha.12 adds a non-destructive backup preview, clear newer-format refusal, and a distinct-version compatibility rehearsal while retaining localStorage schema 1.')
     heading(doc,'Methods')
     body(doc,'The protected alpha.11 baseline was preserved. The development candidate was built from locked dependencies in GitHub Actions on Node.js 22. Linux hosted tests include API/LDC regressions, real isolated Redis, independent DOCX package checks, archive verification, relocated production HTTP, Chromium browser workflows and persistent browser recovery. Windows hosted tests build and relocate a separate x64 package, verify its inventoried files, exercise HTTP/assets and stop the process.')
     if compatible:
-        body(doc,'The cross-version gate rebuilt verified alpha.11 4877a06 from pinned source and compared its 1,425-file portable package with clean alpha.12 on persistent Chromium profiles. Synthetic lessons, mock/no provider credentials and isolated Redis were used; no paid calls or deployment.')
+        body(doc,f"The cross-version gate rebuilt verified {c['crossVersion']['previousVersion']} {c['crossVersion']['previousCommit'][:7]} from pinned source and compared its {c['crossVersion']['previousVerifiedFiles']:,}-file portable package with clean {c['version']} on persistent Chromium profiles. Synthetic lessons, mock/no provider credentials and isolated Redis were used; no paid calls or deployment.")
     else:
         body(doc,'Tests use mock responses or no provider credentials. The Redis service is isolated. The recovery rehearsal uses synthetic lesson records and two independent extractions of the same candidate, plus a fresh browser profile. No paid AI call, public deployment, real learner record or physical-device approval is part of these checks.')
     doc.add_page_break()
     heading(doc,'Results')
     table(doc,['Engineering gate','Evidence','Result'],[
       ['Node application and LDC',f"{c['nodeRegressions']}/{c['nodeRegressions']} regressions",'PASS'],
-      ['Python contracts',f"{c['pythonRegressions']}/{c['pythonRegressions']} (13 runtime + 5 handoff)" if compatible else f"{c['pythonRegressions']}/{c['pythonRegressions']} tests",'PASS'],
+      ['Python contracts',f"{c['pythonRegressions']}/{c['pythonRegressions']} ({c['pythonRuntimeContracts']} runtime + {c['pythonHandoffContracts']} handoff)" if compatible else f"{c['pythonRegressions']}/{c['pythonRegressions']} tests",'PASS'],
       ['Redis admission',f"{c['redisIntegration']}/{c['redisIntegration']} integration tests",'PASS'],
       ['Production dependency audit','0 vulnerabilities reported at run time','PASS'],
       ['Type checking / lint / build','Locked exact-source Linux build','PASS'],
       ['Linux candidate',f"{c['linux']['verifiedFiles']:,} inventoried files; HTTP, signed mock network, browser",'PASS'],
       ['Windows candidate',f"{c['windows']['verifiedFiles']:,} inventoried files; HTTP/assets, shutdown",'PASS'],
       ['Extracted integrity','Offline check and startup refusal after corruption; post-use check','PASS'],
-      ['Browser recovery','Distinct-version upgrade, preview/cancel, schema refusal, reverse restore and rollback' if compatible else 'Profile persistence, fallback, import, duplicate/conflict preservation','PASS']
+      ['Browser recovery','Distinct-version upgrade, preview/cancel, schema refusal, reverse restore and rollback' if compatible else 'Profile persistence, fallback, import, duplicate/conflict preservation','PASS'],
+      *([['Rubric workflow','Blank and mock AI draft; scoring, review, localized Word and mobile','PASS']] if rubric else [])
     ],[2.12,3.82,.90],center=(2,))
     sub(doc,'Candidate artifacts')
     table(doc,['Artifact','ID','Outer archive SHA-256'],[
@@ -183,17 +202,20 @@ def report(c,out):
     heading(doc,'Discussion')
     body(doc,'The results support controlled local engineering use of the exact candidate. The integrity verifier detects changes to inventoried files before starting the server, but it does not provide digital signature validation or anti-malware scanning. Browser-origin storage remains unencrypted; backups must be kept private. The signed gateway and Redis admission path were validated in an isolated environment, not an operational public network.')
     if compatible:
-        body(doc,'Initial run 46417153563 failed because the test awaited a permanent Next.js route announcer. The locator was scoped to the application alert; exact-source run 46417660589 passed all gates. The old and new packages preserved existing data, supported preview and cancel, refused a future schema, restored both ways and passed integrity again. Schema 1 was retained, not converted. These results do not establish physical Windows or native Word acceptance.')
+        if rubric:
+            body(doc,'Initial run 46425910102 stopped at the populated descriptor exact-label lookup. Stable accessible names for descriptors and scoring instructions corrected the issue; run 46426438369 passed the complete browser sequence. Local Python checks validate A4 rubric structure, four score rows and total fields; hosted mock generation confirmed language persistence, duplicate refusal and review reset. The actual alpha.11 to alpha.13 compatibility rehearsal retained schema 1. Native Word layout and curriculum suitability are not established by these tests.')
+        else:
+            body(doc,'Initial run 46417153563 failed because the test awaited a permanent Next.js route announcer. The locator was scoped to the application alert; exact-source run 46417660589 passed all gates. The old and new packages preserved existing data, supported preview and cancel, refused a future schema, restored both ways and passed integrity again. Schema 1 was retained, not converted. These results do not establish physical Windows or native Word acceptance.')
     else:
         body(doc,'The local workspace could not run Chromium because of runtime restrictions. Hosted Chromium completed both browser acceptance and the recovery rehearsal. The rehearsal does not establish cross-version schema migration or use on the intended physical Windows PC. The independent Word-package checks validate document structure, not actual native Microsoft Word layout.')
     heading(doc,'Acceptance matrix')
     table(doc,['Remaining gate','Status'],[
-      ('Physical Windows operator use','NOT RUN'),('Native Microsoft Word layout','NOT RUN'),*([] if compatible else [('Cross-version migration','NOT RUN')]),('Live AI provider and billing','NOT RUN'),('Production gateway/login, TLS, Redis operational durability, monitoring and spending controls','NOT RUN')
+      ('Physical Windows operator use','NOT RUN'),('Native Microsoft Word layout','NOT RUN'),*([('Classroom curriculum and scoring suitability','NOT RUN')] if rubric else []),*([] if compatible else [('Cross-version migration','NOT RUN')]),('Live AI provider and billing','NOT RUN'),('Production gateway/login, TLS, Redis operational durability, monitoring and spending controls','NOT RUN')
     ],[5.36,1.48],center=(1,))
     heading(doc,'Conclusion and continuation')
     body(doc,'Preserve the exact candidate folders and verified source. Keep protected main unchanged. Use the operator manual and recovery procedures, and reconcile all applicable manual acceptance evidence before any promotion. Live provider access and public deployment require authorization. The existing scheduled development workflow can continue source-level verification without routine operator intervention.')
     sub(doc,'Evidence')
-    body(doc,'GitHub Actions run '+str(c['runId'])+' (Linux job '+str(c['linux']['jobId'])+'; Windows job '+str(c['windows']['jobId'])+'). Repository '+('docs/evidence/alpha12-compatibility-local-2026-11-30.md' if compatible else 'docs/evidence/operator-recovery-local-2026-11-30.md')+' records supplemental local LDC and package verification.')
+    body(doc,'GitHub Actions run '+str(c['runId'])+' (Linux job '+str(c['linux']['jobId'])+'; Windows job '+str(c['windows']['jobId'])+'). Repository '+(c.get('evidencePath') or ('docs/evidence/alpha12-compatibility-local-2026-11-30.md' if compatible else 'docs/evidence/operator-recovery-local-2026-11-30.md'))+' records supplemental local LDC and package verification.')
     doc.save(out/'TeachMate-AI-Engineering-Report.docx')
 
 if __name__=='__main__':

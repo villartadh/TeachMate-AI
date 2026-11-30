@@ -48,7 +48,7 @@ settings are intentionally not inventoried. A checksum is not a signature.
 ## Backup and rollback rehearsal
 1. In Lesson Library, load saved lessons and download a backup. Keep the JSON
    privately outside program folders. Browser data is localStorage, dependent
-   on exact origin and browser profile. Assessment/worksheet/reviewer drafts
+   on exact origin and browser profile. Assessment/worksheet/reviewer/rubric drafts
    are not part of this lesson backup.
 2. Keep the previous verified package intact. Stop the previous server,
    extract the next package beside it, verify and start it on the same URL.
@@ -64,7 +64,7 @@ settings are intentionally not inventoried. A checksum is not a signature.
    deliberately and separately, if appropriate; never include it in evidence.
 
 CI rehearses two independently extracted folders of the same candidate using
-a real isolated persistent Chromium profile. The separate alpha.11 → alpha.12
+a real isolated persistent Chromium profile. The separate alpha.11 → current candidate
 gate additionally rebuilds the pinned verified alpha.11 source and compares
 distinct exact-source packages: retained localStorage data, old backup
 compatibility, read-only import preview/cancel, refusal of a newer schema,
@@ -90,3 +90,7 @@ operator acceptance.
 - Do not promote protected main or an alpha release until the applicable
   acceptance gates are explicitly reconciled. Keep verified candidate
   artifacts, manifests and CI run links for rollback.
+
+The alpha.13 candidate adds an offline blank rubric option and reviewed A4
+Word scoring sheets. See the [alpha.13 operator manual and handoff](releases/candidate-741cb69/README.md)
+for exact source, verified platform downloads, safe scoring and remaining gates.

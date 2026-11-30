@@ -87,5 +87,7 @@ validated Word scoring-sheet export. Hosted engineering PASS on
 downloaded artifacts 15381237420 (1456 files) and 15381836883 (1686 files)
 match published outer digests, inner ZIP hashes and all inventory hashes.
 Real Chromium rubric and alpha.11 -> alpha.13 recovery passed. See
-[exact-source evidence](evidence/alpha13-hosted-2026-11-30.md). Next is
-version-matched alpha.13 handoff. Manual/operational gates remain separate.
+[exact-source evidence](evidence/alpha13-hosted-2026-11-30.md). The [alpha.13 handoff](releases/candidate-741cb69/README.md) now has
+editable manual and report, matching visually checked PDFs, candidate
+identity and acceptance matrix; local source and handoff archive contracts
+PASS. Standalone hosted publication pending. Manual/operational gates remain separate.
