@@ -18,3 +18,10 @@ This source-checkout LDC utility is an observation recorder, not an automated op
 No network connection, provider access, package execution, storage migration, or deployment is performed by this recorder. Do not use its output to replace the established engineering or manual acceptance gate.
 
 Run the independent tests with `node --test ldc/operator-evidence.test.cjs`.
+
+
+## Visual checklist for alpha.16
+
+Download the trusted [standalone HTML checklist](operator/operator-alpha16.html) from this repository, then open the saved file in a browser. The exact pinned candidate is 96585322f8cf6f3b9b77ebd7e4bbb57a51ed20c8. Select observations using the dropdowns, download the JSON, and run the existing recorder's report command against it. No hand-editing of JSON is necessary. Keep the output outside the public repository. This standalone aid is not bundled in any existing portable candidate and is not a teacher-facing application feature.
+
+Local verification: offline Chromium DOM interaction test, responsive widths 320/390/1366, eight labeled selectors, all four status categories, exact export shape and pinned identity, reset and fresh-page defaults, no external requests or script errors; no storage API in the HTML. Test: `python docs/operator/test_operator.py` with Python Playwright and /usr/bin/chromium available. Direct file and loopback navigation were blocked by the execution environment; the passing test loaded the exact HTML into an offline Chromium page with set_content. Direct file opening and actual operator acceptance remain unverified. Test selections are synthetic, not operator evidence.
