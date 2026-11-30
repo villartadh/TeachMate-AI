@@ -1,5 +1,5 @@
 # Queue
-1. Verify dashboard refinement and responsive acceptance.
-2. Consolidate teacher form components, audit accessibility and export localization.
-3. Security and release hardening, packaging.
+1. Verify independent browser-download DOCX validation and language retention.
+2. Accessibility audit and security hardening.
+3. Release packaging and comprehensive regression.
 4. Native Word interoperability and live provider acceptance.

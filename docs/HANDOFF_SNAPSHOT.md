@@ -1,2 +1,2 @@
-# Export localization
-Run 46349164212 at 1b798ad passed shared teacher forms and responsive checks. Assessment TXT/DOCX and worksheet DOCX now use language captured at successful generation; English default preserved for direct export callers. Browser expectations updated. CI pending; main unchanged.
+# Independent document acceptance
+Run 46349439407 at ddc415e passed localization and existing gates. Added independent Python ZIP/CRC/XML/A4 validation of five actual browser-downloaded teacher-tool Word files, and language retention checks after form selection changes. New CI pending. Main unchanged.

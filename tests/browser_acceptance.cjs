@@ -1,5 +1,19 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const {spawnSync}=require('node:child_process');
+function validateWord(path){
+ const r=spawnSync('python3',['-c',`import sys,zipfile,xml.etree.ElementTree as E
+with zipfile.ZipFile(sys.argv[1]) as z:
+ assert z.testzip() is None
+ assert set(z.namelist()) == {'[Content_Types].xml','_rels/.rels','word/document.xml'}
+ for n in z.namelist(): E.fromstring(z.read(n))
+ ns={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+ s=E.fromstring(z.read('word/document.xml')).find('.//w:pgSz',ns)
+ assert s.get('{'+ns['w']+'}w')=='11906'
+ assert s.get('{'+ns['w']+'}h')=='16838'
+`,path],{encoding:'utf8',timeout:10000});assert.equal(r.status,0,r.stderr||String(r.error||'DOCX validation failed'));
+}
+
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
@@ -23,14 +37,15 @@ const assert=require('node:assert/strict');
  await page.getByRole('button',{name:'Save edits'}).click();
  await page.getByText('Alin ang pangngalan?',{exact:true}).waitFor();
  await page.getByRole('checkbox').check();
+ await page.getByLabel('Language',{exact:true}).selectOption('English');
  const pending=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download student copy'}).click();
  const download=await pending;
  assert.equal(download.suggestedFilename(),'assessment-student.txt');
- const fs=require('node:fs');const content=fs.readFileSync(await download.path(),'utf8');assert.ok(content.includes('Alin ang pangngalan?'));assert.ok(!content.includes('Susi sa Pagwawasto'));
+ const fs=require('node:fs');const content=fs.readFileSync(await download.path(),'utf8');assert.ok(content.includes('Alin ang pangngalan?'));assert.ok(content.includes('Pangalan:'));assert.ok(content.includes('Piliin ang tamang sagot.'));assert.ok(!content.includes('Susi sa Pagwawasto'));
  const teacher=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher copy'}).click();assert.ok(fs.readFileSync(await (await teacher).path(),'utf8').includes('Susi sa Pagwawasto'));
- const word=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const w=await word;assert.equal(w.suggestedFilename(),'assessment-student.docx');const bytes=fs.readFileSync(await w.path());assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(bytes.includes(Buffer.from('Alin ang pangngalan?')));assert.ok(!bytes.includes(Buffer.from('Susi sa Pagwawasto')));
- const teacherWord=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();assert.ok(fs.readFileSync(await (await teacherWord).path()).includes(Buffer.from('Susi sa Pagwawasto')));
+ const word=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const w=await word;assert.equal(w.suggestedFilename(),'assessment-student.docx');await w.path();validateWord(await w.path());const bytes=fs.readFileSync(await w.path());assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(bytes.includes(Buffer.from('Alin ang pangngalan?')));assert.ok(!bytes.includes(Buffer.from('Susi sa Pagwawasto')));
+ const teacherWord=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();const twPath=await (await teacherWord).path();validateWord(twPath);assert.ok(fs.readFileSync(twPath).includes(Buffer.from('Susi sa Pagwawasto')));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  console.log('PASS mobile assessment generation, editing, review and downloads');
  const desktop=await browser.newPage({viewport:{width:1366,height:768},acceptDownloads:true});
@@ -66,8 +81,9 @@ const assert=require('node:assert/strict');
  await page.getByRole('button',{name:'Generate worksheet'}).click();await page.getByRole('heading',{name:'Review worksheet'}).waitFor();
  await page.getByLabel('Activity text').fill('Magbigay ng dalawang pangngalan.');await page.getByLabel('Expected answer').fill('Bata at guro');
  assert.equal(await page.getByRole('button',{name:'Download student Word'}).isEnabled(),false);await page.getByRole('checkbox').check();
- const ws=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const wsBytes=fs.readFileSync(await (await ws).path());assert.ok(wsBytes.includes(Buffer.from('Magbigay ng dalawang pangngalan.')));assert.ok(!wsBytes.includes(Buffer.from('Bata at guro')));
- const wt=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();assert.ok(fs.readFileSync(await (await wt).path()).includes(Buffer.from('Bata at guro')));
+ await page.getByLabel('Language',{exact:true}).selectOption('English');
+ const ws=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const wsPath=await (await ws).path();validateWord(wsPath);const wsBytes=fs.readFileSync(wsPath);assert.ok(wsBytes.includes(Buffer.from('Magbigay ng dalawang pangngalan.')));assert.ok(!wsBytes.includes(Buffer.from('Bata at guro')));assert.ok(wsBytes.includes(Buffer.from('Pangalan:')));assert.ok(!wsBytes.includes(Buffer.from('Susi sa Pagwawasto')));
+ const wt=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();const wtPath=await (await wt).path();validateWord(wtPath);const wtBytes=fs.readFileSync(wtPath);assert.ok(wtBytes.includes(Buffer.from('Bata at guro')));assert.ok(wtBytes.includes(Buffer.from('Susi sa Pagwawasto')));
  await page.getByLabel('Expected answer').fill('');assert.equal(await page.getByRole('button',{name:'Download teacher Word'}).isEnabled(),false);
  console.log('PASS worksheet editing, review and Word exports');
  await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Reviewer'}).click();
@@ -76,7 +92,7 @@ const assert=require('node:assert/strict');
  await page.getByRole('button',{name:'Generate reviewer'}).click();await page.getByRole('heading',{name:'Review reviewer'}).waitFor();
  await page.getByRole('textbox',{name:'Explanation',exact:true}).fill('Ngalan ng tao, bagay o lugar.');
  assert.equal(await page.getByRole('button',{name:'Download reviewer Word'}).isEnabled(),false);await page.getByRole('checkbox').check();
- const rv=page.waitForEvent('download');await page.getByRole('button',{name:'Download reviewer Word'}).click();assert.ok(fs.readFileSync(await (await rv).path()).includes(Buffer.from('Ngalan ng tao, bagay o lugar.')));
+ const rv=page.waitForEvent('download');await page.getByRole('button',{name:'Download reviewer Word'}).click();const rvPath=await (await rv).path();validateWord(rvPath);assert.ok(fs.readFileSync(rvPath).includes(Buffer.from('Ngalan ng tao, bagay o lugar.')));
  await page.getByRole('textbox',{name:'Explanation',exact:true}).fill('');assert.equal(await page.getByRole('button',{name:'Download reviewer Word'}).isEnabled(),false);
  console.log('PASS reviewer editing, review and Word export');
  for(const route of ['/assessment','/worksheet','/reviewer']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
