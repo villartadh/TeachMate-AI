@@ -37,3 +37,5 @@ test('slow request body expires and releases reader',async()=>{let cancelled=fal
 
 test('cross-origin generation rejected before provider',async()=>{for(const headers of [{origin:'https://untrusted.example'},{'sec-fetch-site':'cross-site'},{origin:'null'}]){const r=await route.POST(new Request('http://localhost/api/generate-lesson',{method:'POST',body:'{}',headers}));assert.equal(r.status,403);}});
 test('same-origin request reaches validation',async()=>{const r=await route.POST(new Request('http://localhost/api/generate-lesson',{method:'POST',body:'{}',headers:{origin:'http://localhost'}}));assert.equal(r.status,400);});
+
+test('network mode fails closed before reading generation body',async()=>{const guard=load('lib/request-limit.ts',{}, {TEACHMATE_NETWORK_MODE:'1'});const r=await guard.boundedGenerationRequest(new Request('http://localhost',{method:'POST',body:'{}'}));assert.equal(r.status,503);});

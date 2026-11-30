@@ -5,6 +5,9 @@ export async function boundedGenerationRequest(request:Request,deadlineMs=10000)
  const origin=request.headers.get("origin");
  if(request.headers.get("sec-fetch-site")==="cross-site" || (origin!==null && origin!==new URL(request.url).origin))
   return Response.json({success:false,error:"Cross-origin generation is not allowed."},{status:403});
+ // Network deployment must explicitly enable a trusted authentication boundary.
+ if(process.env.TEACHMATE_NETWORK_MODE==="1")
+  return Response.json({success:false,error:"Network AI generation is disabled until authenticated deployment is configured."},{status:503});
  const reject=()=>Response.json({success:false,error:"Request body exceeds 64 KiB."},{status:413});
  const declared=request.headers.get("content-length");
  if(declared!==null&&Number(declared)>MAX_GENERATION_BYTES)return reject();

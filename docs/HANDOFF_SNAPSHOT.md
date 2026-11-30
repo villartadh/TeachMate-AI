@@ -1,2 +1,2 @@
-# Browser request protection
-Run 46370717249 at ae3e905 passed committed lockfile and all gates. Added cross-origin generation rejection to shared request guard with unit and HTTP tests. CI pending. This is not authentication; non-browser callers can forge headers. Reverse-proxy origin configuration requires deployment testing. Main unchanged.
+# Network deployment safety checkpoint
+Run 46371728913 at 3456d13 passed cross-origin protection. Added explicit network-mode fail-closed generation guard and unit regression. CI pending. Flag is opt-in, not authentication or exposure detection. Main unchanged.
