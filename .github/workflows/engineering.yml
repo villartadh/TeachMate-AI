@@ -94,6 +94,11 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/browser_acceptance.cjs
+      - name: Package relocation and browser-data recovery rehearsal
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: |
+          python3 scripts/package_release.py extract "$RUNNER_TEMP/teachmate-artifact/TeachMate-AI-linux-x64.zip" "$RUNNER_TEMP/TeachMate fallback rehearsal"
+          NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/package-recovery.cjs "$RUNNER_TEMP/TeachMate portable package" "$RUNNER_TEMP/TeachMate fallback rehearsal"
       - name: Preserve verified Linux candidate
         if: success()
         uses: actions/upload-artifact@v4

@@ -14,6 +14,18 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "http://127.0.0.1:3100"
 
 
+def verify_extracted(package, cwd, env, expected=True, offline=True):
+    result = subprocess.run(["node", str(package / "start.cjs"), *(["--verify"] if offline else [])],
+                            cwd=cwd, env=env, capture_output=True, timeout=20)
+    output = result.stdout + result.stderr
+    if expected:
+        if result.returncode != 0 or b"Integrity check PASS" not in output or b"Open http" in output:
+            raise RuntimeError("Offline extracted package verification failed")
+    elif result.returncode == 0 or b"Package integrity check failed" not in output or b"Open http" in output:
+        raise RuntimeError("Modified package did not fail closed")
+    return result.returncode
+
+
 def smoke(directory):
     package = directory.resolve()
     if (package / ".env.local").exists():
@@ -25,6 +37,20 @@ def smoke(directory):
         if reservation.connect_ex(("127.0.0.1", 3100)) == 0:
             raise RuntimeError("Port 3100 is already occupied")
     with tempfile.TemporaryDirectory() as other_cwd:
+        verify_extracted(package, other_cwd, env)
+        # Corrupt only the generated test extraction, never the immutable ZIP.
+        asset = package / "public" / "globe.svg"
+        original = asset.read_bytes()
+        if not original:
+            raise RuntimeError("Missing integrity test asset")
+        try:
+            asset.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+            verify_extracted(package, other_cwd, env, expected=False)
+            verify_extracted(package, other_cwd, env, expected=False, offline=False)
+        finally:
+            asset.write_bytes(original)
+        verify_extracted(package, other_cwd, env)
+        print("PASS offline verification and tamper-blocked startup; test extraction restored")
         log = Path(other_cwd) / "startup.log"
         with log.open("w+", encoding="utf-8", errors="replace") as stream:
             # Exercise the actual user-facing launcher, even when the path contains spaces.
@@ -76,6 +102,8 @@ def smoke(directory):
             time.sleep(0.25)
         else:
             raise RuntimeError("Portable server still listening after stop")
+        verify_extracted(package, other_cwd, env)
+        print("PASS package integrity after real server use")
 
 
 if __name__ == "__main__":

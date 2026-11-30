@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "package-manifest.json"
-LAUNCH_FILES = ("start.cjs", "START-TEACHMATE.cmd", "start-teachmate.sh", "START-HERE.txt")
+LAUNCH_FILES = ("start.cjs", "verify.cjs", "START-TEACHMATE.cmd", "VERIFY-TEACHMATE.cmd", "start-teachmate.sh", "START-HERE.txt")
 
 
 def digest(stream):
@@ -30,6 +30,10 @@ def allowed_name(name):
             any(p in ("", ".", "..") or ":" in p or "\\" in p for p in path.parts)):
         raise ValueError(f"Unsafe package path: {name}")
     for part in path.parts:
+        # Apply portable Windows path restrictions on every platform.
+        if (re.search(r'[<>:"\\|?*\x00-\x1f\x7f]', part) or part.endswith((" ", ".")) or
+                re.match(r"^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)", part, re.I)):
+            raise ValueError(f"Unsafe package path: {name}")
         lower = part.lower()
         if lower.startswith(".env") or lower in (".git", ".npmrc", ".netrc") or lower.endswith((".pem", ".key", ".pfx", ".p12")):
             raise ValueError(f"Forbidden private configuration path: {name}")

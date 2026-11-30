@@ -88,6 +88,11 @@ class PackageContracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsafe package path"):
             package.verify_archive(self.archive)
 
+    def test_windows_unsafe_names_rejected_cross_platform(self):
+        for name in ("public/CON.txt", "public/aux", "public/trailing.", "public/trailing ", "public/data?.txt", "public/pipe|file"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Unsafe package path"):
+                package.allowed_name(name)
+
     def test_manifest_file_digest_mismatch_rejected(self):
         self.build()
         modified = self.archive.with_name("modified.zip")

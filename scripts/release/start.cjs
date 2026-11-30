@@ -1,13 +1,18 @@
 // The portable package runs from its own directory and never binds to a LAN address.
 const fs = require('node:fs');
-const path = require('node:path');
+const INTEGRITY_ERROR='Package integrity check failed. Re-extract a verified ZIP into a new folder; preserve your backups and private settings.';
+const RUNTIME_ERROR='This package requires a compatible Node.js version and matching operating system/architecture.';
 
 function start() {
-  const version = Number(process.versions.node.split('.')[0]);
-  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'package-manifest.json'), 'utf8'));
-  if (version < manifest.minimumNodeMajor || manifest.platform !== process.platform || manifest.architecture !== process.arch) {
-    throw new Error('This package requires a compatible Node.js version and matching operating system/architecture.');
-  }
+  const args=process.argv.slice(2);
+  if(args.length && (args.length!==1 || args[0]!=='--verify'))throw Error('Usage: node start.cjs [--verify]');
+  let verifyPackage;
+  try { ({verifyPackage}=require('./verify.cjs')); }
+  catch { throw Error(INTEGRITY_ERROR); }
+  const manifest=verifyPackage(__dirname);
+  console.log('Integrity check PASS: '+Object.keys(manifest.files).length+' files | '+manifest.version+' | '+manifest.sourceCommit);
+  if(manifest.sourceDirty)console.log('Warning: supplemental dirty-source build; not an exact-source distribution candidate.');
+  if(args[0]==='--verify')return;
   process.chdir(__dirname);
   if (fs.existsSync('.env.local')) {
     try { process.loadEnvFile('.env.local'); }
@@ -31,7 +36,7 @@ if (require.main === module) {
   catch (error) {
     // Do not print stack traces, environment variables or credentials.
     const safeMessages = [
-      'This package requires a compatible Node.js version and matching operating system/architecture.',
+      RUNTIME_ERROR, INTEGRITY_ERROR, 'Usage: node start.cjs [--verify]',
       'Could not read .env.local. Check its format without sharing its contents.',
       'TEACHMATE_PORT must be a valid TCP port (1–65535).',
     ];
