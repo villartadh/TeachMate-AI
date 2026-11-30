@@ -32,6 +32,9 @@ jobs:
           sha256sum package-lock.json > /tmp/teachmate-lock.sha256
           npm ci --no-audit --no-fund
           sha256sum --check /tmp/teachmate-lock.sha256
+      - name: Production dependency vulnerability audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --omit=dev --audit-level=high
       - name: Node application and LDC regressions
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node --test tests/*.test.cjs ldc/*.test.cjs
