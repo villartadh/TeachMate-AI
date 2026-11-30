@@ -85,9 +85,7 @@ export default function Home() {
               Generate classroom worksheets and activities.
             </p>
 
-            <button className="mt-6 w-full rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
-              Create Worksheet
-            </button>
+            <Link href="/worksheet" className="mt-6 block w-full rounded-lg bg-blue-600 px-4 py-2 text-center text-white hover:bg-blue-700">Create Worksheet</Link>
 
           </div>
 

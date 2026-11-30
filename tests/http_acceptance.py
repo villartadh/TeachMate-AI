@@ -14,7 +14,7 @@ for attempt in range(60):
 else:
     raise RuntimeError("Production server did not become ready")
 
-for path, marker in [("/", "TeachMate"), ("/lesson-planner", "Lesson Planner"), ("/lesson-library", "Lesson Library"), ("/assessment", "Assessment Generator")]:
+for path, marker in [("/", "TeachMate"), ("/lesson-planner", "Lesson Planner"), ("/lesson-library", "Lesson Library"), ("/assessment", "Assessment Generator"), ("/worksheet", "Worksheet Maker")]:
     with urllib.request.urlopen(BASE + path, timeout=10) as response:
         assert response.status == 200, path
         assert marker in response.read().decode(), path

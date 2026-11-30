@@ -57,5 +57,15 @@ const assert=require('node:assert/strict');
  await desktop.getByRole('heading',{name:'Generated Lesson Plan'}).waitFor();
  await desktop.getByRole('button',{name:'Update saved lesson'}).waitFor();
  console.log('PASS desktop lesson generation, library, exports, backup and reopen');
+ await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Worksheet'}).click();
+ await page.getByLabel('Topic',{exact:true}).fill('Pangngalan');await page.getByLabel('Learning competency').fill('Identify nouns');await page.getByLabel('Activity count').fill('1');
+ await page.route('**/api/generate-worksheet',route=>route.fulfill({json:{success:true,worksheet:{title:'Worksheet',instructions:'Sagutin.',items:[{activity:'Magbigay ng pangngalan.',answer:'Bata'}]}}}));
+ await page.getByRole('button',{name:'Generate worksheet'}).click();await page.getByRole('heading',{name:'Review worksheet'}).waitFor();
+ await page.getByLabel('Activity text').fill('Magbigay ng dalawang pangngalan.');await page.getByLabel('Expected answer').fill('Bata at guro');
+ assert.equal(await page.getByRole('button',{name:'Download student Word'}).isEnabled(),false);await page.getByRole('checkbox').check();
+ const ws=page.waitForEvent('download');await page.getByRole('button',{name:'Download student Word'}).click();const wsBytes=fs.readFileSync(await (await ws).path());assert.ok(wsBytes.includes(Buffer.from('Magbigay ng dalawang pangngalan.')));assert.ok(!wsBytes.includes(Buffer.from('Bata at guro')));
+ const wt=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();assert.ok(fs.readFileSync(await (await wt).path()).includes(Buffer.from('Bata at guro')));
+ await page.getByLabel('Expected answer').fill('');assert.equal(await page.getByRole('button',{name:'Download teacher Word'}).isEnabled(),false);
+ console.log('PASS worksheet editing, review and Word exports');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
