@@ -1,0 +1,49 @@
+name: TeachMate AI engineering gate
+on:
+  push:
+    branches: [dev/dependency-recovery, develop]
+  pull_request:
+    branches: [dev/dependency-recovery, develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: teachmate-engineering-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  engineering:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      OPENAI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked dependency install
+        id: install
+        run: |
+          sha256sum package-lock.json > /tmp/teachmate-lock.sha256
+          npm ci --no-audit --no-fund
+          sha256sum --check /tmp/teachmate-lock.sha256
+      - name: Node application and LDC regressions
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node --test tests/*.test.cjs ldc/*.test.cjs
+      - name: Legacy support ZIP tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python3 -m unittest discover -s tests -p '*_test.py'
+      - name: Type checking
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx --no-install tsc --noEmit
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: Production build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
