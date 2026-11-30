@@ -26,6 +26,18 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Generate dependency remediation candidate
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-exact next@16.4.6
+          npm audit fix --package-lock-only --ignore-scripts --omit=dev
+      - name: Record remediation candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation
+          path: |
+            package.json
+            package-lock.json
       - name: Locked dependency install
         id: install
         run: |

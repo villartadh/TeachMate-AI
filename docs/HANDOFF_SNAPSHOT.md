@@ -1,2 +1,2 @@
-# Dependency audit checkpoint
-Run 46364892785 at da6447c passed provider reliability and full engineering gate. Added mandatory production dependency audit at high severity threshold to hosted CI. Audit results pending; registry failure is not a pass. Main unchanged. Deployment authentication and distributed limits remain open.
+# Dependency remediation checkpoint
+Run 46365128447 failed audit: next critical, sharp/source-map-js/zod high. Audit recommends next 16.4.6. Temporary CI candidate generation updates lockfile without lifecycle scripts or force, uploads manifests for review and runs existing locked install and gates. Generated manifests are not yet committed; remove temporary generation step after review. Main unchanged. Release blocked.
