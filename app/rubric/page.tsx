@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import Link from "next/link";
+import {AuthoringActions,ToolkitNavigation} from "@/app/components/toolkit-actions";
 import {TeacherFields,teacherField} from "@/app/components/teacher-fields";
 import {blankRubric,parseRubric,parseRubricRequest,RUBRIC_MIN_CRITERIA,RUBRIC_MAX_CRITERIA,RUBRIC_SCORES,rubricMaximum,type Rubric} from "@/lib/rubric";
 import {rubricDocx} from "@/lib/rubric-docx";
@@ -39,17 +39,14 @@ export default function RubricPage(){
   try{document.body.appendChild(a);a.click();}finally{a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
  }
  return <main className="min-h-screen bg-slate-50 p-4 text-gray-900 sm:p-8"><div className="mx-auto max-w-4xl">
-  <Link href="/" className="text-blue-700 underline">Dashboard</Link>
+  <ToolkitNavigation hasWork={busy||!!draft}/>
   <h1 className="mt-4 text-3xl font-bold">Rubric Creator</h1>
-  <p className="mt-2 text-slate-600">Create a four-level scoring guide for a classroom performance task. Use AI or start with a blank rubric.</p>
+  <p className="mt-2 text-slate-600">Create a four-level scoring guide for a classroom performance task. Use AI or start with a blank rubric. Export your draft before leaving this page.</p>
   <form onSubmit={generate} className="mt-6 rounded-xl bg-white p-5 shadow">
    <fieldset disabled={busy} className="min-w-0 space-y-4">
     <TeacherFields gradeLevel={gradeLevel} setGrade={setGrade} subject={subject} setSubject={setSubject} topic={topic} setTopic={setTopic} competency={competency} setCompetency={setCompetency} count={count} setCount={setCount} language={language} setLanguage={setLanguage} countLabel="Criterion count" countMin={RUBRIC_MIN_CRITERIA} countMax={RUBRIC_MAX_CRITERIA}/>
     <label className="block">Performance task<textarea required maxLength={2000} className={field} value={task} onChange={e=>setTask(e.target.value)} placeholder="Describe what learners will produce or demonstrate."/></label>
-    <div className="grid gap-3 sm:grid-cols-2">
-     <button className="rounded-lg bg-blue-700 p-3 text-white" type="submit">{busy?"Generating…":"Generate rubric"}</button>
-     <button className="rounded-lg border border-blue-700 p-3 font-semibold text-blue-700" type="button" onClick={createBlank}>Create blank rubric</button>
-    </div>
+    <AuthoringActions busy={busy} manualLabel="Create blank rubric" generateLabel="Generate rubric" onManual={createBlank}/>
    </fieldset>{error&&<p role="alert" className="mt-3 text-red-700">{error}</p>}
   </form>
   {draft&&<section className="mt-6 rounded-xl bg-white p-5 shadow">

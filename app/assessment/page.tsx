@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import Link from "next/link";
+import {AuthoringActions,ToolkitNavigation} from "@/app/components/toolkit-actions";
 import {TeacherFields,teacherField} from "@/app/components/teacher-fields";
 import {createBlankAssessment} from "@/lib/blank-toolkit";
 import {assessmentDocx} from "@/lib/assessment-docx";
@@ -45,12 +45,12 @@ export default function AssessmentPage(){
  }
  const field=teacherField;
  return <main className="min-h-screen bg-slate-50 p-4 text-gray-900 sm:p-8"><div className="mx-auto max-w-3xl">
- <Link href="/" className="text-blue-700 underline">Dashboard</Link>
+ <ToolkitNavigation hasWork={busy||!!draft||!!assessment}/>
  <h1 className="mt-4 text-3xl font-bold">Assessment Generator</h1><p className="mt-2 text-gray-600">Create multiple-choice quizzes for your class with AI or a blank draft. Export your draft before leaving this page.</p>
  <form onSubmit={generate} className="mt-6 space-y-4 rounded-xl bg-white p-5 shadow">
  <fieldset disabled={busy||!!draft} className="min-w-0 space-y-4">
  <TeacherFields gradeLevel={gradeLevel} setGrade={setGrade} subject={subject} setSubject={setSubject} topic={topic} setTopic={setTopic} competency={competency} setCompetency={setCompetency} count={count} setCount={setCount} language={language} setLanguage={setLanguage} countLabel="Question count"/>
- <div className="grid gap-3 sm:grid-cols-2"><button type="submit" className="rounded-lg bg-blue-700 p-3 text-white disabled:opacity-50">{busy?"Generating…":"Generate assessment"}</button><button type="button" className="rounded-lg border border-blue-700 p-3 font-semibold text-blue-700" onClick={createBlank}>Create blank quiz</button></div>
+ <AuthoringActions busy={busy} manualLabel="Create blank quiz" generateLabel="Generate assessment" onManual={createBlank}/>
  </fieldset>{error&&<p role="alert" className="text-red-700">{error}</p>}</form>
  {(assessment||draft)&&<section className="mt-6 rounded-xl bg-white p-5 shadow"><h2 className="text-2xl font-bold">{assessment?.title??"Review blank assessment"}</h2><p className="mt-2">Review every question and answer before classroom use.</p>
  {assessment&&!draft&&<button disabled={busy} className="mt-3 rounded border p-2" onClick={()=>{setDraft(structuredClone(assessment));setEditError("");}}>Edit assessment</button>}

@@ -339,5 +339,40 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  console.log('PASS offline manual reviewer, completeness, duplicate refusal, review reset, Word export and no generation requests or storage writes');
  for(const route of ['/assessment','/worksheet','/reviewer','/rubric']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
  console.log('PASS shared teacher form responsive checks');
+ // A draft is intentionally volatile: dashboard navigation must offer a safe cancellation.
+ const guardPage=await browser.newPage({viewport:{width:320,height:844}});
+ try{
+  for(const [route,manualLabel,generateLabel,countLabel] of [
+   ['/assessment','Create blank quiz','Generate assessment','Question count'],
+   ['/worksheet','Create blank worksheet','Generate worksheet','Activity count'],
+   ['/reviewer','Create blank reviewer','Generate reviewer','Concept count'],
+   ['/rubric','Create blank rubric','Generate rubric','Criterion count']
+  ]){
+   await guardPage.goto('http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
+   const manual=guardPage.getByRole('button',{name:manualLabel,exact:true});
+   const ai=guardPage.getByRole('button',{name:generateLabel,exact:true});
+   assert.ok(await guardPage.getByRole('heading',{name:'Choose how to start',exact:true}).isVisible());
+   assert.equal(await manual.getAttribute('aria-describedby'),'manual-authoring-help');
+   assert.equal(await ai.getAttribute('aria-describedby'),'ai-authoring-help');
+   assert.ok((await manual.boundingBox()).height>=44);
+   assert.ok((await ai.boundingBox()).height>=44);
+   assert.ok(await guardPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await guardPage.getByLabel('Topic',{exact:true}).fill('Navigation guard fixture');
+   await guardPage.getByLabel('Learning competency').fill('Identify nouns');
+   await guardPage.getByLabel(countLabel).fill('2');
+   if(route==='/rubric')await guardPage.getByLabel('Performance task').fill('Explain noun types');
+   await manual.click();
+   const checkbox=guardPage.getByRole('checkbox');await checkbox.waitFor();
+   let dismissed=false;
+   guardPage.once('dialog',async d=>{dismissed=true;assert.match(d.message(),/Drafts are not saved/);await d.dismiss();});
+   await guardPage.getByRole('link',{name:'Dashboard',exact:true}).click();
+   assert.ok(dismissed);assert.equal(new URL(guardPage.url()).pathname,route);assert.ok(await checkbox.isVisible());
+   guardPage.once('dialog',d=>d.accept());
+   await guardPage.getByRole('link',{name:'Dashboard',exact:true}).click();
+   await guardPage.waitForURL('http://127.0.0.1:3100/');
+  }
+  console.log('PASS toolkit authoring guidance, mobile touch targets and dashboard draft-loss guards');
+ }finally{await guardPage.close();}
+
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
