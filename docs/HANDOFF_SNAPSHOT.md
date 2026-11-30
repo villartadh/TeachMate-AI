@@ -1,2 +1,2 @@
-# Shared teacher form refinement
-Run 46348398644 at b220d60 passed. Consolidated assessment, worksheet and reviewer form controls, responsive grid, assessment review reset on generation, nine route/viewport checks. New CI pending. Main unchanged.
+# Export localization
+Run 46349164212 at 1b798ad passed shared teacher forms and responsive checks. Assessment TXT/DOCX and worksheet DOCX now use language captured at successful generation; English default preserved for direct export callers. Browser expectations updated. CI pending; main unchanged.

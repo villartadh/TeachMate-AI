@@ -11,6 +11,7 @@ export default function AssessmentPage(){
  const [competency,setCompetency]=useState("");
  const [count,setCount]=useState(10);
  const [language,setLanguage]=useState("Filipino");
+ const [generatedLanguage,setGeneratedLanguage]=useState("Filipino");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [assessment,setAssessment]=useState<Assessment|null>(null);
@@ -26,12 +27,12 @@ export default function AssessmentPage(){
    if(!response.ok||!data.success)throw Error(typeof data.error==="string"?data.error:"Generation failed.");
    const result=parseAssessment(data.assessment,count);
    if(!result)throw Error("Invalid assessment received.");
-   setAssessment(result);setReviewed(false);setDraft(null);setEditError("");
+   setGeneratedLanguage(language);setAssessment(result);setReviewed(false);setDraft(null);setEditError("");
   }catch(e){setError(e instanceof Error?e.message:"Generation failed.");}finally{setBusy(false);}
  }
  function download(key:boolean,word=false){
   if(!assessment||!reviewed||draft||busy)return;
-  const url=URL.createObjectURL(new Blob([word?new Uint8Array(assessmentDocx(assessment,key)).buffer:assessmentText(assessment,key)],{type:word?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"text/plain;charset=utf-8"}));
+  const url=URL.createObjectURL(new Blob([word?new Uint8Array(assessmentDocx(assessment,key,generatedLanguage)).buffer:assessmentText(assessment,key,generatedLanguage)],{type:word?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"text/plain;charset=utf-8"}));
   const link=document.createElement("a");link.href=url;link.download=(key?"assessment-teacher":"assessment-student")+(word?".docx":".txt");
   try{document.body.appendChild(link);link.click();}finally{link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
  }

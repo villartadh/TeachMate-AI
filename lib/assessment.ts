@@ -18,11 +18,11 @@ export function parseAssessment(raw: unknown, expectedCount: number): Assessment
   }
   return {title:data.title.trim(),items};
 }
-export function assessmentText(assessment: Assessment, includeKey = false): string {
+export function assessmentText(assessment: Assessment, includeKey=false,language="English"): string {
   const validated = parseAssessment(assessment, assessment.items.length);
   if (!validated) throw new Error("Invalid assessment");
-  const lines = [validated.title, "Name: ____________________  Score: ______", "", "Choose the correct answer.", ""];
+  const lines = [validated.title, language==="Filipino"?"Pangalan: ____________________    Iskor: ______":"Name: ____________________    Score: ______", "", language==="Filipino"?"Piliin ang tamang sagot.":"Choose the correct answer.", ""];
   validated.items.forEach((item,i)=>{lines.push((i+1)+". "+item.question,...item.choices.map((v,j)=>"   "+"ABCD"[j]+". "+v),"");});
-  if (includeKey) lines.push("Answer Key",...validated.items.map((item,i)=>(i+1)+". "+"ABCD"[item.answer]));
+  if (includeKey) lines.push(language==="Filipino"?"Susi sa Pagwawasto":"Answer Key",...validated.items.map((item,i)=>(i+1)+". "+"ABCD"[item.answer]));
   return lines.join("\n");
 }

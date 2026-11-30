@@ -6,17 +6,18 @@ import {parseWorksheet,type Worksheet} from "@/lib/worksheet";
 import {documentPackage,paragraph} from "@/lib/lesson-docx";
 export default function WorksheetPage(){
  const [gradeLevel,setGrade]=useState("Grade 5"),[subject,setSubject]=useState("Filipino"),[topic,setTopic]=useState(""),[competency,setCompetency]=useState(""),[count,setCount]=useState(10),[language,setLanguage]=useState("Filipino");
+ const [generatedLanguage,setGeneratedLanguage]=useState("Filipino");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[draft,setDraft]=useState<Worksheet|null>(null),[reviewed,setReviewed]=useState(false);
  const valid=draft?parseWorksheet(draft,draft.items.length):null;
  function edit(value:Worksheet){setDraft(value);setReviewed(false);}
  async function generate(e:React.SubmitEvent<HTMLFormElement>){
  e.preventDefault();if(busy)return;setBusy(true);setError("");setReviewed(false);
- try{const r=await fetch("/api/generate-worksheet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gradeLevel,subject,topic,competency,count,language})});const data=await r.json();if(!r.ok||!data.success)throw Error(data.error||"Generation failed.");const w=parseWorksheet(data.worksheet,count);if(!w)throw Error("Invalid worksheet.");edit(w);}catch(e){setError(e instanceof Error?e.message:"Generation failed.");}finally{setBusy(false);}
+ try{const r=await fetch("/api/generate-worksheet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gradeLevel,subject,topic,competency,count,language})});const data=await r.json();if(!r.ok||!data.success)throw Error(data.error||"Generation failed.");const w=parseWorksheet(data.worksheet,count);if(!w)throw Error("Invalid worksheet.");setGeneratedLanguage(language);edit(w);}catch(e){setError(e instanceof Error?e.message:"Generation failed.");}finally{setBusy(false);}
  }
  function download(key:boolean){
  if(!valid||!reviewed||busy)return;
- const body=[paragraph(valid.title,true),paragraph("Name: ____________________    Score: ______"),paragraph(valid.instructions),...valid.items.flatMap((v,i)=>[paragraph((i+1)+". "+v.activity),paragraph("________________________________________")])];
- if(key)body.push(paragraph("Answer Key",true),...valid.items.map((v,i)=>paragraph((i+1)+". "+v.answer)));
+ const body=[paragraph(valid.title,true),paragraph(generatedLanguage==="Filipino"?"Pangalan: ____________________    Iskor: ______":"Name: ____________________    Score: ______"),paragraph(valid.instructions),...valid.items.flatMap((v,i)=>[paragraph((i+1)+". "+v.activity),paragraph("________________________________________")])];
+ if(key)body.push(paragraph(generatedLanguage==="Filipino"?"Susi sa Pagwawasto":"Answer Key",true),...valid.items.map((v,i)=>paragraph((i+1)+". "+v.answer)));
  const url=URL.createObjectURL(new Blob([new Uint8Array(documentPackage(body.join(""))).buffer],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));const a=document.createElement("a");a.href=url;a.download=key?"worksheet-teacher.docx":"worksheet-student.docx";try{document.body.appendChild(a);a.click();}finally{a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
  }
  const field=teacherField;
