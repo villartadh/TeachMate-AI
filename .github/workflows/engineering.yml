@@ -14,6 +14,14 @@ jobs:
   engineering:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       CI: 'true'
       NEXT_TELEMETRY_DISABLED: '1'
@@ -38,6 +46,11 @@ jobs:
       - name: Node application and LDC regressions
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node --test tests/*.test.cjs ldc/*.test.cjs
+      - name: Real Redis distributed admission
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          TEACHMATE_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: node --test tests/network-redis.integration.cjs
       - name: Legacy support ZIP tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python3 -m unittest discover -s tests -p 'support_zip_test.py'
@@ -67,6 +80,11 @@ jobs:
       - name: Production HTTP acceptance (relocated package)
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: python3 tests/package_smoke.py "$RUNNER_TEMP/TeachMate portable package"
+      - name: Authenticated network boundary (relocated package, mock credentials only)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        env:
+          TEACHMATE_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: node tests/network-package.cjs "$RUNNER_TEMP/TeachMate portable package"
       - name: Browser acceptance (relocated package)
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |

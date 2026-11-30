@@ -1,19 +1,16 @@
 import {withGenerationCapacity} from "@/lib/generation-capacity";
-import {boundedGenerationRequest} from "@/lib/request-limit";
+import {withGenerationRequest,networkModelOptions} from "@/lib/request-limit";
 import OpenAI from "openai";
 import { handleAssessmentRequest } from "@/lib/assessment-handler";
 
 export async function POST(request:Request){
- return withGenerationCapacity(()=>generate(request));
+ return withGenerationCapacity(()=>withGenerationRequest(request,generate));
 }
 async function generate(request:Request){
- const bounded=await boundedGenerationRequest(request);
- if(bounded instanceof Response)return bounded;
- request=bounded;
  const apiKey=process.env.OPENAI_API_KEY?.trim();
  return handleAssessmentRequest(request,apiKey ? async prompt=>{
   const client=new OpenAI({apiKey, timeout: 90000, maxRetries: 0});
-  const response=await client.responses.create({
+  const response=await client.responses.create({...networkModelOptions(),
    model:process.env.OPENAI_MODEL?.trim() || "gpt-5.6-luna",
    input:prompt,
    text:{format:{type:"json_schema",name:"teachmate_assessment",strict:true,schema:{

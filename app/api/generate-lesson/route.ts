@@ -1,15 +1,12 @@
 import {withGenerationCapacity} from "@/lib/generation-capacity";
-import {boundedGenerationRequest} from "@/lib/request-limit";
+import {withGenerationRequest,networkModelOptions} from "@/lib/request-limit";
 import OpenAI from "openai";
 import { parseLessonPlanJson } from "@/lib/lesson-plan";
 
 export async function POST(request:Request){
- return withGenerationCapacity(()=>generate(request));
+ return withGenerationCapacity(()=>withGenerationRequest(request,generate));
 }
 async function generate(request:Request){
- const bounded=await boundedGenerationRequest(request);
- if(bounded instanceof Response)return bounded;
- request=bounded;
   try {
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -33,7 +30,7 @@ async function generate(request:Request){
       return Response.json({ success: false, error: "AI generation is not configured. Set OPENAI_API_KEY in the server environment and restart TeachMate." }, { status: 503 });
     }
     const openai = new OpenAI({apiKey, timeout: 90000, maxRetries: 0});
-    const response = await openai.responses.create({
+    const response = await openai.responses.create({...networkModelOptions(),
       model: "gpt-5.6-luna",
 
       input: `
