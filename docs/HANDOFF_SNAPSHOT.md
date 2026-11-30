@@ -1,2 +1,2 @@
-# TeachMate AI — assessment domain
-USDM v1.0. Main baseline 8d07ba3703d4ef7dcb942f57d36e2cb189dec51d preserved. Hosted run https://github.com/villartadh/TeachMate-AI/actions/runs/46338651213 at 7e824302c7654614d5d1ce20265bc6a5ecb57388 passed all engineering and production HTTP checks. Added assessment domain validation, student/teacher text rendering and five regression tests; new candidate CI pending. Assessment API and UI not yet implemented. Browser acceptance remains pending. No promotion or paid calls.
+# TeachMate AI — assessment generation service
+USDM v1.0. Hosted run https://github.com/villartadh/TeachMate-AI/actions/runs/46338905970 succeeded at 19c622809166b31e332a1df40d1f15211f4aeecf. Added provider-independent assessment generation service and four mock-provider tests. Next wire server route and UI after reviewing installed Next documentation. New candidate CI pending; no paid calls or promotion.
