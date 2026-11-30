@@ -81,5 +81,11 @@ One-time engineering workflow modification revalidation on bc9b1e1
 (run 46422921858): Linux 141862425833 PASS, Windows 141863474129 PASS.
 Alpha.13 now implements the planned rubric creator, with bounded inputs,
 reviewed editable criteria/levels, key-free blank creation and structurally
-validated Word scoring-sheet export. Hosted engineering acceptance is
-pending. Manual/operational gates remain separate.
+validated Word scoring-sheet export. Hosted engineering PASS on
+741cb69bd000e228465e02aaee6412ea63c11b00, run 46426438369; Linux
+141874504079 and Windows 141875595903 both success. Independently
+downloaded artifacts 15381237420 (1456 files) and 15381836883 (1686 files)
+match published outer digests, inner ZIP hashes and all inventory hashes.
+Real Chromium rubric and alpha.11 -> alpha.13 recovery passed. See
+[exact-source evidence](evidence/alpha13-hosted-2026-11-30.md). Next is
+version-matched alpha.13 handoff. Manual/operational gates remain separate.
