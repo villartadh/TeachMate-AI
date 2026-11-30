@@ -1,2 +1,2 @@
-# Security headers checkpoint
-Run 46357954065 at aad9d89 passed request guard correction and full engineering gate. Added baseline response headers, disabled framework identification header, extended production HTTP assertions, documented deployment security prerequisites. New CI pending; main unchanged. Authentication, rate limits, timeout controls, CSP/HSTS and live provider acceptance remain open.
+# Generation capacity checkpoint
+Run 46360623385 at 4691832 passed security headers and full engineering gate. Added process-local shared generation capacity guard (two concurrent requests, 429 with Retry-After, finally releases slot) across four routes; two regression tests. CI pending. Not a distributed rate limiter or authentication; slow request bodies can occupy slots. Main unchanged.

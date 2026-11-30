@@ -1,7 +1,11 @@
+import {withGenerationCapacity} from "@/lib/generation-capacity";
 import {boundedGenerationRequest} from "@/lib/request-limit";
 import OpenAI from "openai";
 import {handleReviewerRequest} from "@/lib/reviewer";
 export async function POST(request:Request){
+ return withGenerationCapacity(()=>generate(request));
+}
+async function generate(request:Request){
  const bounded=await boundedGenerationRequest(request);
  if(bounded instanceof Response)return bounded;
  request=bounded;
