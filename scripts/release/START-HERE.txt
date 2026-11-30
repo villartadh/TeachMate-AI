@@ -1,0 +1,36 @@
+TEACHMATE AI — LOCAL DEVELOPMENT CANDIDATE
+=========================================
+This is an engineering candidate, not a promoted production release.
+
+1. Extract the entire ZIP to a new folder on your computer. Use the package
+   that matches your operating system and architecture.
+2. Install Node.js 22 LTS if it is not already available. The package contains
+   its traced production dependencies and does not require npm install.
+3. Windows: double-click START-TEACHMATE.cmd.
+   Linux: run sh start-teachmate.sh in the extracted folder.
+   Alternatively, run node start.cjs in that folder.
+4. Open http://127.0.0.1:3100 in your browser; keep the launcher window open.
+   To stop the app, close the terminal or press Ctrl+C.
+5. If a port is in use, set TEACHMATE_PORT to a different port and use the
+   displayed URL. Browser storage depends on the browser and exact URL;
+   export a Lesson Library backup before changing a port or browser profile.
+
+AI configuration: the interface and library work without an API key, but
+AI generation requires your own configured OpenAI API key. A local
+.env.local file may be created next to start.cjs with OPENAI_API_KEY=<key>.
+Never put the key in a public repository, share it in a screenshot, or send
+the local .env.local file with the package. Using a funded key can incur cost.
+
+Security: do not expose this local app through a proxy, port forward, tunnel
+or public host. The launcher binds only to 127.0.0.1. Network AI generation
+is not yet enabled. The app's browser storage is not encrypted by TeachMate;
+avoid recording identifiable learner information. Export library backups
+before upgrading; store backups privately. A new candidate can be extracted
+beside the previous one. Stop one instance before opening the other, and
+use the same browser and URL to access the existing local library.
+
+Verification: package-manifest.json identifies the built source, runtime
+platform and every included file/hash. The separate ZIP SHA-256 file can
+be checked before extracting. On Windows use Get-FileHash -Algorithm SHA256;
+on Linux use sha256sum. Native Word and live-provider acceptance remain
+separate from automated engineering acceptance.

@@ -44,6 +44,9 @@ jobs:
       - name: Independent DOCX package validation
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python3 -m unittest discover -s tests -p 'docx_package_test.py'
+      - name: Portable archive contracts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python3 -m unittest discover -s tests -p 'package_release_test.py'
       - name: Type checking
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx --no-install tsc --noEmit
@@ -54,19 +57,81 @@ jobs:
         id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build
-      - name: Production HTTP acceptance
+      - name: Create and verify portable Linux ZIP
+        id: package
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          npm run start -- --hostname 127.0.0.1 --port 3100 > /tmp/teachmate-server.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          python3 tests/http_acceptance.py
-      - name: Browser acceptance
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+          archive="$RUNNER_TEMP/teachmate-artifact/TeachMate-AI-linux-x64.zip"
+          python3 scripts/package_release.py create --output "$archive"
+          python3 scripts/package_release.py extract "$archive" "$RUNNER_TEMP/TeachMate portable package"
+      - name: Production HTTP acceptance (relocated package)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: python3 tests/package_smoke.py "$RUNNER_TEMP/TeachMate portable package"
+      - name: Browser acceptance (relocated package)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/teachmate-browser" --no-save --no-package-lock playwright@1.51.1
           "$RUNNER_TEMP/teachmate-browser/node_modules/.bin/playwright" install --with-deps chromium
-          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100 > /tmp/teachmate-browser-server.log 2>&1 &
+          node "$RUNNER_TEMP/TeachMate portable package/start.cjs" > /tmp/teachmate-browser-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/browser_acceptance.cjs
+      - name: Preserve verified Linux candidate
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-linux-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/teachmate-artifact/
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-package:
+    needs: engineering
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      OPENAI_API_KEY: ''
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked Windows dependency installation
+        run: |
+          $expected = (Get-FileHash package-lock.json -Algorithm SHA256).Hash
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash package-lock.json -Algorithm SHA256).Hash -ne $expected) { throw "Dependency lock changed" }
+      - name: Windows packaging contracts
+        run: |
+          python -m unittest discover -s tests -p 'package_release_test.py'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test tests/package-launch.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows production build
+        run: npm run build
+      - name: Create and verify portable Windows ZIP
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "teachmate-artifact/TeachMate-AI-windows-x64.zip"
+          python scripts/package_release.py create --output $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/package_release.py extract $archive (Join-Path $env:RUNNER_TEMP "TeachMate portable package")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows relocated package acceptance
+        run: python tests/package_smoke.py (Join-Path $env:RUNNER_TEMP "TeachMate portable package")
+      - name: Preserve verified Windows candidate
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-windows-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/teachmate-artifact/
+          if-no-files-found: error
+          retention-days: 14

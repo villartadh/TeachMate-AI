@@ -56,3 +56,15 @@ Alpha.9 optional Support ZIP prototype (Python 3 and Node required): `python ldc
 
 ### Alpha.11 automatic session export
 Completed gates automatically write support.zip beside the session manifest. A blocked gate remains nonzero even when export succeeds; export failure also returns nonzero and preserves the manifest.
+
+## Portable local-first candidate
+The engineering CI creates platform-specific Linux x64 and Windows x64 ZIPs
+after building and testing the exact source. Each artifact contains traced
+runtime dependencies, static assets, a local launcher, startup instructions,
+file inventory and a SHA-256 sidecar. Download the matching artifact from the
+successful GitHub Actions run. Extract the entire ZIP into a fresh directory;
+install Node.js 22 LTS (no npm install is required for the portable package).
+On Windows run `START-TEACHMATE.cmd`; on Linux run
+`sh start-teachmate.sh`. Open http://127.0.0.1:3100. See `START-HERE.txt`
+inside the ZIP and [local package and rollback instructions](docs/LOCAL_PACKAGE.md).
+This is a candidate delivery path, not automatic release promotion.

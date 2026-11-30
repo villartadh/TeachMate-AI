@@ -1,5 +1,5 @@
 # Queue
-1. Verify exact candidate hosted CI; reconcile any failure before further changes.
-2. Complete local-first release packaging, operational instructions and comprehensive regression; keep the baseline immutable.
-3. Design authenticated network deployment and distributed limits as a separate gated milestone; network generation remains disabled until verified. No approved public deployment or paid live calls.
-4. Native Word interoperability and live provider acceptance remain manual/external gates, not established by mock browser tests.
+1. Reconcile exact portable candidate CI: Linux archive/browser and Windows archive/relocated acceptance. Fix observed failures, verify platform artifacts and hashes. Do not duplicate in-progress runs.
+2. Continue local-first candidate operator readiness and release packaging once exact-source hosted checks pass. Keep protected main unchanged.
+3. Design authenticated network deployment and distributed usage limits as a separate gated milestone; network generation stays fail-closed, no public deployment or paid calls without authorization.
+4. Native Microsoft Word and live-provider acceptance remain external/manual gates; physical Windows operator acceptance is not established by hosted Windows smoke.
