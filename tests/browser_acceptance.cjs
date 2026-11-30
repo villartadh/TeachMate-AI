@@ -14,6 +14,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 `,path],{encoding:'utf8',timeout:10000});assert.equal(r.status,0,r.stderr||String(r.error||'DOCX validation failed'));
 }
 
+async function navigate(page,url,options){
+ const acceptExit=async dialog=>{
+  if(dialog.type()==='beforeunload')await dialog.accept();
+  else await dialog.dismiss();
+ };
+ page.on('dialog',acceptExit);
+ try{return await page.goto(url,options);}
+ finally{page.off('dialog',acceptExit);}
+}
+const exitWarning=page=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
@@ -40,7 +51,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  }finally{await diagnostic.close();progressFs.rmSync(progressRoot,{recursive:true,force:true});}
  const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
  for(let i=0;i<60;i++){try{if((await page.request.get('http://127.0.0.1:3100')).ok())break;}catch{}await new Promise(r=>setTimeout(r,1000));}
- await page.goto('http://127.0.0.1:3100');
+ await navigate(page,'http://127.0.0.1:3100');
  assert.equal(await page.title(),'TeachMate AI');
  // Verify real browser-to-server origin handling before any mock provider routes.
  // Invalid input cannot trigger a paid provider call.
@@ -171,13 +182,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   if(filename.endsWith('.docx'))validateWord(path);
   assert.ok(fs.readFileSync(path).includes(Buffer.from(fragment)));
  };
- await offlineLesson.goto('http://127.0.0.1:3100/lesson-planner',{waitUntil:'networkidle'});
+ await navigate(offlineLesson,'http://127.0.0.1:3100/lesson-planner',{waitUntil:'networkidle'});
  await offlineLesson.context().setOffline(true);
+ assert.equal(await exitWarning(offlineLesson),false);
  await offlineLesson.getByRole('button',{name:'Create blank lesson'}).click();assert.ok(await offlineLesson.locator('main').getByRole('alert').isVisible());assert.equal((await lessonRecords()).length,0);
  for(const format of ['ILAW','DLL']){
   await fillLessonForm(format,'Manual '+format+' fixture');
   await offlineLesson.getByRole('button',{name:'Create blank lesson'}).click();
   await offlineLesson.getByRole('heading',{name:'Manual Lesson Plan'}).waitFor();
+  assert.equal(await exitWarning(offlineLesson),true);
   assert.equal(await offlineLesson.getByLabel('Edit Learning Competency',{exact:true}).inputValue(),'Identify pangngalan');
   assert.equal(await offlineLesson.getByLabel('Edit Assessment',{exact:true}).inputValue(),'');
   assert.equal(await offlineLesson.getByRole('button',{name:'Save to Lesson Library'}).count(),0);
@@ -198,12 +211,13 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   await manuallyDownload('Download printable HTML','teachmate-lesson.html',format+' Assessment teacher-authored');
   await offlineLesson.getByRole('button',{name:'Save to Lesson Library'}).click();
   await offlineLesson.getByText('Lesson saved to this browser.',{exact:true}).waitFor();
+  assert.equal(await exitWarning(offlineLesson),false);
   const records=await lessonRecords();assert.equal(records.length,format==='ILAW'?1:2);
   assert.equal(records.at(-1).format,format);assert.equal(records.at(-1).plan.objectives.length,2);
  }
  const savedManual=(await lessonRecords())[1];
  await offlineLesson.context().setOffline(false);
- await offlineLesson.goto('http://127.0.0.1:3100/lesson-planner?lesson='+encodeURIComponent(savedManual.id),{waitUntil:'networkidle'});
+ await navigate(offlineLesson,'http://127.0.0.1:3100/lesson-planner?lesson='+encodeURIComponent(savedManual.id),{waitUntil:'networkidle'});
  await offlineLesson.context().setOffline(true);
  await offlineLesson.getByRole('button',{name:'Open selected saved lesson'}).click();
  await offlineLesson.getByRole('heading',{name:'Saved Lesson Plan'}).waitFor();
@@ -231,7 +245,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  console.log('PASS manual ILAW/DLL offline authoring, list editing, validation, export, save, reopen and update without generation requests');
  await offlineLesson.close();
 
- await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Worksheet'}).click();
+ await navigate(page,'http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Worksheet'}).click();
  await page.getByLabel('Topic',{exact:true}).fill('Pangngalan');await page.getByLabel('Learning competency').fill('Identify nouns');await page.getByLabel('Activity count').fill('1');
  await page.route('**/api/generate-worksheet',route=>route.fulfill({json:{success:true,worksheet:{title:'Worksheet',instructions:'Sagutin.',items:[{activity:'Magbigay ng pangngalan.',answer:'Bata'}]}}}));
  await page.getByRole('button',{name:'Generate worksheet'}).click();await page.getByRole('heading',{name:'Review worksheet'}).waitFor();
@@ -242,7 +256,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  const wt=page.waitForEvent('download');await page.getByRole('button',{name:'Download teacher Word'}).click();const wtPath=await (await wt).path();validateWord(wtPath);const wtBytes=fs.readFileSync(wtPath);assert.ok(wtBytes.includes(Buffer.from('Bata at guro')));assert.ok(wtBytes.includes(Buffer.from('Susi sa Pagwawasto')));
  await page.getByLabel('Expected answer').fill('');assert.equal(await page.getByRole('button',{name:'Download teacher Word'}).isEnabled(),false);
  console.log('PASS worksheet editing, review and Word exports');
- await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Reviewer'}).click();
+ await navigate(page,'http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Reviewer'}).click();
  await page.getByLabel('Topic',{exact:true}).fill('Pangngalan');await page.getByLabel('Learning competency').fill('Identify nouns');await page.getByLabel('Concept count').fill('1');
  await page.route('**/api/generate-reviewer',route=>route.fulfill({json:{success:true,reviewer:{title:'Reviewer',overview:'Mga pangngalan',items:[{concept:'Pangngalan',explanation:'Ngalan ng tao.'}]}}}));
  await page.getByRole('button',{name:'Generate reviewer'}).click();await page.getByRole('heading',{name:'Review reviewer'}).waitFor();
@@ -251,7 +265,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  const rv=page.waitForEvent('download');await page.getByRole('button',{name:'Download reviewer Word'}).click();const rvPath=await (await rv).path();validateWord(rvPath);assert.ok(fs.readFileSync(rvPath).includes(Buffer.from('Ngalan ng tao, bagay o lugar.')));
  await page.getByRole('textbox',{name:'Explanation',exact:true}).fill('');assert.equal(await page.getByRole('button',{name:'Download reviewer Word'}).isEnabled(),false);
  console.log('PASS reviewer editing, review and Word export');
- await page.goto('http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Rubric'}).click();
+ await navigate(page,'http://127.0.0.1:3100');await page.getByRole('link',{name:'Create Rubric'}).click();
  await page.getByRole('heading',{name:'Rubric Creator'}).waitFor();
  await page.getByLabel('Topic',{exact:true}).fill('Oral presentation');await page.getByLabel('Learning competency').fill('Speak clearly');await page.getByLabel('Performance task').fill('Present examples of nouns');await page.getByLabel('Criterion count').fill('2');
  const rubricExport=page.getByRole('button',{name:'Download rubric Word'}),rubricReview=page.getByRole('checkbox');
@@ -291,7 +305,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  const storage=async()=>manual.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
  const openManual=async(route,countLabel,language)=>{
   await manual.context().setOffline(false);
-  await manual.goto('http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
+  await navigate(manual,'http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
   await manual.context().setOffline(true);
   await manual.getByLabel('Topic',{exact:true}).fill('Manual classroom fixture');
   await manual.getByLabel('Learning competency').fill('Identify word types');
@@ -355,7 +369,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  await group('Concept 2').getByLabel('Explanation',{exact:true}).fill('Bagong paliwanag');assert.equal(await rvExport.isEnabled(),false);await rvReview.check();manual.once('dialog',d=>d.accept());await manual.getByRole('button',{name:'Create blank reviewer'}).click();assert.equal(await rvReview.isEnabled(),false);assert.equal(await storage(),beforeManual);
  assert.equal(manualRequests,0);await manual.context().setOffline(false);await manual.close();
  console.log('PASS offline manual reviewer, completeness, duplicate refusal, review reset, Word export and no generation requests or storage writes');
- for(const route of ['/assessment','/worksheet','/reviewer','/rubric']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await page.goto('http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
+ for(const route of ['/assessment','/worksheet','/reviewer','/rubric']){for(const width of [320,390,1366]){await page.setViewportSize({width,height:844});await navigate(page,'http://127.0.0.1:3100'+route);assert.ok(await page.getByLabel('Grade level').isVisible());assert.ok(await page.getByLabel('Learning competency').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),route+' overflow at '+width);}}
  console.log('PASS shared teacher form responsive checks');
  // A draft is intentionally volatile: dashboard navigation must offer a safe cancellation.
  const guardPage=await browser.newPage({viewport:{width:320,height:844}});
@@ -366,7 +380,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    ['/reviewer','Create blank reviewer','Generate reviewer','Concept count'],
    ['/rubric','Create blank rubric','Generate rubric','Criterion count']
   ]){
-   await guardPage.goto('http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
+   await navigate(guardPage,'http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
+   assert.equal(await exitWarning(guardPage),false);
    const manual=guardPage.getByRole('button',{name:manualLabel,exact:true});
    const ai=guardPage.getByRole('button',{name:generateLabel,exact:true});
    assert.ok(await guardPage.getByRole('heading',{name:'Choose how to start',exact:true}).isVisible());
@@ -381,6 +396,18 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    if(route==='/rubric')await guardPage.getByLabel('Performance task').fill('Explain noun types');
    await manual.click();
    const checkbox=guardPage.getByRole('checkbox');await checkbox.waitFor();
+   assert.equal(await exitWarning(guardPage),true);
+   if(route==='/assessment'){
+    // A real user-activated Chromium reload must offer a native warning.
+    const prompted=guardPage.waitForEvent('dialog',{timeout:10000});
+    await guardPage.evaluate(()=>{setTimeout(()=>window.location.reload(),0);});
+    const dialog=await prompted;
+    assert.equal(dialog.type(),'beforeunload');
+    await dialog.dismiss();
+    assert.equal(new URL(guardPage.url()).pathname,route);
+    assert.ok(await checkbox.isVisible());
+    assert.equal(await exitWarning(guardPage),true);
+   }
    if(route!=='/assessment'){
     const title=guardPage.getByLabel(route==='/worksheet'?'Worksheet title':route==='/reviewer'?'Reviewer title':'Rubric title',{exact:true});
     await title.fill('Preserved teacher draft');
@@ -404,8 +431,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    guardPage.once('dialog',d=>d.accept());
    await guardPage.getByRole('link',{name:'Dashboard',exact:true}).click();
    await guardPage.waitForURL('http://127.0.0.1:3100/');
+   await guardPage.getByRole('heading',{name:'Teaching tools',exact:true}).waitFor();
+   assert.equal(await exitWarning(guardPage),false);
   }
-  console.log('PASS toolkit authoring guidance, mobile touch targets and dashboard draft-loss guards');
+  console.log('PASS toolkit authoring guidance, mobile touch targets, dashboard guards, browser reload cancellation and beforeunload cleanup');
  }finally{await guardPage.close();}
 
  }finally{await browser.close();}

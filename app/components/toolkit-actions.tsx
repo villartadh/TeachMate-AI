@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import {useBeforeUnloadWarning} from "@/app/components/use-before-unload-warning";
 
 export function ToolkitNavigation({hasWork}:{hasWork:boolean}){
+ useBeforeUnloadWarning(hasWork);
  return <Link href="/" prefetch={false} onClick={e=>{
   if(hasWork&&!window.confirm("Leave this teaching tool? Drafts are not saved in the Lesson Library. Export anything you need before leaving."))e.preventDefault();
  }} className="inline-flex min-h-11 items-center text-blue-700 underline">Dashboard</Link>;
