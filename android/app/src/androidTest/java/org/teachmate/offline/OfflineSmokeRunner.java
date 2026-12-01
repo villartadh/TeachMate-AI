@@ -186,14 +186,13 @@ public final class OfflineSmokeRunner extends Instrumentation {
         click(waitNode(true, n -> label(n, file), "local file " + file));
     }
     private void selectDownloads() {
-        AccessibilityNodeInfo root = waitNode(true, n -> true, "system document picker");
-        AccessibilityNodeInfo toolbar = findNode(root, n -> idEnds(n, ":id/toolbar"));
-        // Android 15 CREATE_DOCUMENT already opens Downloads on a fresh emulator.
-        // Its toolbar title is not a navigation item. Do not click it.
-        if (toolbar != null && findNode(toolbar, n -> label(n, "Downloads")) != null) return;
-        AccessibilityNodeInfo menu = findNode(root, n -> desc(n).equalsIgnoreCase("Show roots")
-            || desc(n).equalsIgnoreCase("Open navigation drawer") || desc(n).equalsIgnoreCase("Show navigation drawer"));
-        expect(menu != null, "picker navigation menu");
+        // DocumentsUI's window may be visible before its toolbar is populated.
+        // Wait for the actual location title or navigation control, not a bare root.
+        AccessibilityNodeInfo toolbar = waitNode(true, n -> idEnds(n, ":id/toolbar")
+            && findNode(n, child -> label(child, "Downloads") || rootMenu(child)) != null,
+            "document picker toolbar readiness");
+        if (findNode(toolbar, n -> label(n, "Downloads")) != null) return;
+        AccessibilityNodeInfo menu = waitNode(true, n -> rootMenu(n) && hasClickableAncestor(n), "picker navigation menu");
         click(menu);
         click(waitNode(true, n -> label(n, "Downloads") && !within(n, ":id/toolbar") && hasClickableAncestor(n), "clickable Downloads root"));
         waitNode(true, n -> idEnds(n, ":id/toolbar") && findNode(n, child -> label(child, "Downloads")) != null, "Downloads toolbar after selection");
@@ -242,6 +241,11 @@ public final class OfflineSmokeRunner extends Instrumentation {
         }
         return null;
     }
+    private static boolean rootMenu(AccessibilityNodeInfo node) {
+        return desc(node).equalsIgnoreCase("Show roots")
+            || desc(node).equalsIgnoreCase("Open navigation drawer")
+            || desc(node).equalsIgnoreCase("Show navigation drawer");
+    }
     private static boolean label(AccessibilityNodeInfo node, String wanted) {
         return wanted.equalsIgnoreCase(String.valueOf(node.getText())) || wanted.equalsIgnoreCase(desc(node));
     }
@@ -273,7 +277,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
         } catch (Exception e) { return "(hierarchy unavailable: " + e + ")"; }
     }
     private static void dump(AccessibilityNodeInfo n, StringBuilder out, int depth) {
-        if (n == null || depth > 12 || out.length() > 7000) return;
+        if (n == null || depth > 24 || out.length() > 14000) return;
         out.append('\n').append(depth).append(' ').append(n.getPackageName()).append(' ').append(n.getClassName())
             .append(" id=").append(n.getViewIdResourceName()).append(" text=").append(n.getText()).append(" desc=").append(n.getContentDescription());
         for (int i = 0; i < n.getChildCount(); i++) dump(n.getChild(i), out, depth+1);
