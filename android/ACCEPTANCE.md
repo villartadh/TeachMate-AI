@@ -32,3 +32,5 @@ Physical-device acceptance, Gradle/Android lint (SDK-only hosted gate does not r
 
 ## Alpha.6 Word export extension (NOT RUN on physical devices)
 - Confirm all four writers open their Word documents in an authorized local Word-capable app. Test both languages, long wrapped rubric descriptors and multiple pages with repeated headings; inspect print layout. Teacher keys are separate pages; check student packages contain no marking or expected answers. Cancel Word picker and verify review retained; edit/reopen and verify text and Word buttons relock. Verify no network or new permission and no private content sent to another provider without user action.
+
+Hosted engineering validation PASS; physical-device and Microsoft Word acceptance remain NOT RUN. See [Alpha.6 evidence](../docs/evidence/android-native-alpha6-2026-12-01.md).
