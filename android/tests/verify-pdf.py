@@ -54,8 +54,8 @@ for tool in ("reviewer","rubric","lesson"):
         for value in d["plan"].values():contains(t,*(value if isinstance(value,list) else [value]))
 full=load("pagination-full");selected=load("pagination-range")
 assert len(full)>2 and len(selected)==1 and selected[0]==full[1],(full,selected)
-alltext=" ".join(full)
+alltext=" ".join(re.sub(r"Page \d+ / \d+$","",page) for page in full)
 for i in range(72):
-    contains(alltext,"Section 5 unique line "+str(i)+" with words to wrap safely across the available width. Content retained.")
+    contains(alltext,"Section 5 unique line "+str(i)+" with words to wrap safely across the available width. MMMMMMMMMMMMMMMMMMM.")
 assert len(re.findall(r"Section 5 unique line \d+ ",alltext))==72
 print("PASS seven actual local PDFs: all five tools, localized private keys on separate pages, words inside Letter margins; 72 wrapped lines and exact requested page range")

@@ -196,7 +196,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             if(LessonDraft.isList(i))d.entries(i).set(0,"List item "+i);
             else {
                 StringBuilder line=new StringBuilder();
-                for(int j=0;j<(i==5?72:1);j++)line.append("Section "+i+" unique line "+j+" with words to wrap safely across the available width. Content retained.\n");
+                for(int j=0;j<(i==5?72:1);j++)line.append("Section "+i+" unique line "+j+" with words to wrap safely across the available width. MMMMMMMMMMMMMMMMMMM.\n");
                 d.setSection(i,line.toString());
             }
         }
@@ -215,6 +215,9 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private void tapApp(String name) { onMain(() -> button(root(), name).performClick()); }
     private void selectSnapshot(String label) {
         tapApp("Browse private library");
+        clickListRow(label);
+    }
+    private void clickListRow(String label) {
         long deadline = SystemClock.elapsedRealtime() + TIMEOUT;
         boolean forward = false;
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -227,7 +230,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             }
             SystemClock.sleep(300);
         }
-        throw new AssertionError("Missing private library row "+label);
+        throw new AssertionError("Missing dialog list row "+label);
     }
     private void restoreWithPicker(String file) {
         tapApp("Restore private library");
@@ -619,7 +622,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
         onMain(()->lessonSpinner("ILAW").setSelection(1));expectLocked(true);
         toolReview("lesson");
         stage="lesson jump navigation retains reviewed snapshot";
-        tapApp("Jump to section");clickAppDialog("1. Learning Competency");
+        tapApp("Jump to section");clickListRow("1. Learning Competency");
         onMain(()->expect(text(root(),"Section 1 of 12")!=null,"jump first section"));
         expectLocked(false);
         tapApp("Editor");
