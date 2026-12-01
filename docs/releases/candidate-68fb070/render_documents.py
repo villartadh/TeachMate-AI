@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 from docx import Document
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 NAMES = ('TeachMate-AI-Operator-Manual', 'TeachMate-AI-Engineering-Report')
@@ -40,6 +41,10 @@ def render(source, output):
             doc.styles[style].font.name = 'Liberation Sans'
             doc.styles[style].font.color.rgb = RGBColor.from_string('000000')
         doc.styles['Title'].font.size = Pt(25)
+        # Remove the stock Word title rule to keep headings clean in DOCX and PDF.
+        for style_name in ('Title', 'Subtitle'):
+            for border in list(doc.styles[style_name]._element.iter(qn('w:pBdr'))):
+                border.getparent().remove(border)
         doc.styles['Heading 1'].font.size = Pt(16)
         sec.footer.paragraphs[0].text = 'TeachMate AI | ' + candidate['version'] + ' | Engineering candidate'
         doc.add_paragraph(lines[0][2:], 'Title')
