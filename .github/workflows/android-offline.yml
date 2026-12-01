@@ -118,12 +118,16 @@ jobs:
           adb shell input keyevent 82
           adb shell svc wifi disable
           adb shell svc data disable
+          # Boot completion alone does not mean the initial Home process has settled.
+          sleep 15
       - name: Install debug APK and exercise real native activity offline
         shell: bash
         run: |
           set -euo pipefail
           adb install candidate/TeachMate-AI-Offline-debug.apk
           adb install instrumentation/app-debug-androidTest.apk
+          adb shell am start -W -n org.teachmate.offline/.MainActivity
+          adb shell am force-stop com.google.android.apps.nexuslauncher
           timeout 360 adb shell am instrument -w -r org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-smoke.txt"
           grep -F "TEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF" "$RUNNER_TEMP/android-smoke.txt"
           if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-smoke.txt"; then exit 1; fi
@@ -160,7 +164,9 @@ jobs:
       - name: Capture final synthetic emulator screenshot
         if: always()
         shell: bash
-        run: adb exec-out screencap -p > "$RUNNER_TEMP/teachmate-emulator.png" || true
+        run: |
+          adb exec-out screencap -p > "$RUNNER_TEMP/teachmate-emulator.png" || true
+          adb logcat -d -t 3000 > "$RUNNER_TEMP/android-logcat.txt" || true
       - name: Preserve emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -169,6 +175,7 @@ jobs:
           path: |
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/android-smoke.txt
+            ${{ runner.temp }}/android-logcat.txt
             ${{ runner.temp }}/teachmate-emulator.png
             ${{ runner.temp }}/teachmate-picker-files/
           if-no-files-found: ignore

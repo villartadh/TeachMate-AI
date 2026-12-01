@@ -25,6 +25,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private UiAutomation ui;
     private MainActivity screen;
     private String stage = "startup";
+    private int launcherAnrsDismissed;
     @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
     @Override public void onStart() {
         Bundle result = new Bundle();
@@ -123,7 +124,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             }
             waitStatus("File operation cancelled;");
             expectLocked(false);
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export\n");
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -207,6 +208,22 @@ public final class OfflineSmokeRunner extends Instrumentation {
             AccessibilityNodeInfo root = ui.getRootInActiveWindow();
             if (root != null) {
                 String pkg = String.valueOf(root.getPackageName());
+                // A fresh CI image can show a Pixel Launcher ANR over our activity.
+                // Close only that observed unrelated system dialog; TeachMate and
+                // DocumentsUI ANRs must remain failures.
+                if ("android".equals(pkg) && launcherAnrsDismissed < 2
+                    && findNode(root, n -> idEnds(n, ":id/alertTitle")
+                        && label(n, "Pixel Launcher isn't responding")) != null) {
+                    AccessibilityNodeInfo close = findNode(root, n -> idEnds(n, ":id/aerr_close")
+                        && label(n, "Close app"));
+                    if (close != null) {
+                        click(close);
+                        launcherAnrsDismissed++;
+                        android.util.Log.w("TeachMateSmoke", "Dismissed unrelated Pixel Launcher ANR");
+                        SystemClock.sleep(500);
+                        continue;
+                    }
+                }
                 if (documents ? pkg.contains("documentsui") : pkg.equals("org.teachmate.offline")) {
                     AccessibilityNodeInfo node = findNode(root, match);
                     if (node != null) return node;
