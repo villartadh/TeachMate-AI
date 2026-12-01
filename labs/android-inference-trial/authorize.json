@@ -1,0 +1,11 @@
+{
+  "trial": "2026-12-01-explicit-hosted-model-proof-1",
+  "purpose": "One-time synthetic Android x86_64 emulator inference and cancellation engineering trial",
+  "download_once": true,
+  "model_bytes": 639446688,
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "binary_source": "b5170312373b6f8b4364e2e37fe561c598a864ba",
+  "binary_run": 46650808642,
+  "binary_sha256": "ffabb2431dd4493d7af3a33645e593f9194c2d55cbfd0e83662645ec95293924",
+  "no_redistribution": true
+}

@@ -1,0 +1,143 @@
+name: One-time Android real-model synthetic trial
+# This is a deliberate engineering trigger, not ordinary CI or model distribution.
+# Re-runs and unrelated pushes do not acquire weights.
+on:
+  push:
+    branches: [dev/android-offline]
+    paths: ['labs/android-inference-trial/authorize.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: teachmate-explicit-model-trial
+  cancel-in-progress: false
+jobs:
+  trial:
+    if: >-
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(android-lab): explicitly run one hosted pinned-model trial'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate exact explicit trial authorization and evidence parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s labs/android-inference-trial -v
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          a=json.loads(Path('labs/android-inference-trial/authorize.json').read_text())
+          assert a == {
+              'trial':'2026-12-01-explicit-hosted-model-proof-1',
+              'purpose':'One-time synthetic Android x86_64 emulator inference and cancellation engineering trial',
+              'download_once':True, 'model_bytes':639446688,
+              'model_sha256':'9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031',
+              'binary_source':'b5170312373b6f8b4364e2e37fe561c598a864ba',
+              'binary_run':46650808642,
+              'binary_sha256':'ffabb2431dd4493d7af3a33645e593f9194c2d55cbfd0e83662645ec95293924',
+              'no_redistribution':True
+          }
+          PY
+      - name: Fetch only the previously verified experimental x86_64 binary
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46650808642
+          name: TeachMate-inference-lab-x86_64-b5170312373b6f8b4364e2e37fe561c598a864ba
+          path: candidate
+      - name: Verify exact binary and prepare isolated emulator before model acquisition
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          (cd candidate && sha256sum -c SHA256SUMS && grep -Fx 'teachmate_source=b5170312373b6f8b4364e2e37fe561c598a864ba' provenance.txt)
+          printf '%s  %s\n' ffabb2431dd4493d7af3a33645e593f9194c2d55cbfd0e83662645ec95293924 candidate/teachmate-inference-lab | sha256sum -c -
+          cp candidate/provenance.txt evidence/
+          cp candidate/SHA256SUMS evidence/binary-SHA256SUMS
+          cp labs/android-inference-trial/authorize.json evidence/
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/model-trial-avd"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/model-trial-user"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          unset ANDROID_SDK_HOME
+          "$sdk/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$sdk/avdmanager" create avd --force --name teachmate_trial --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/teachmate_trial.avd"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd teachmate_trial -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 4096 -partition-size 3072 -cores 2 > "$RUNNER_TEMP/model-trial-emulator.log" 2>&1 &
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell mkdir -m 700 /data/local/tmp/tm-model-trial
+          adb push candidate/teachmate-inference-lab /data/local/tmp/tm-model-trial/lab
+          adb shell chmod 700 /data/local/tmp/tm-model-trial/lab
+          adb shell /data/local/tmp/tm-model-trial/lab --backend-check | tee evidence/backend.txt
+          grep -Fx 'PASS cpu_backend=true gpu_offload=false rpc=false model_loaded=false' evidence/backend.txt
+          {
+            echo 'airplane_mode=1 wifi_on=0 mobile_data_disabled=true'
+            adb shell getprop ro.product.cpu.abi
+            adb shell getprop ro.build.version.sdk
+            adb shell cat /proc/meminfo | grep -E '^(MemTotal|MemAvailable):'
+            adb shell df -k /data/local/tmp
+          } > evidence/environment.txt
+          adb shell cat /proc/meminfo | awk '/^MemAvailable:/{ok=($2>=1572864)} END{exit !ok}'
+          adb shell df -k /data/local/tmp | awk 'NR==2{ok=($4>=800000)} END{exit !ok}'
+          df -Pk "$RUNNER_TEMP" | awk 'NR==2{ok=($4>=800000)} END{exit !ok}'
+      - name: Explicit one-time pinned publisher download and read-only staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/tm-model-trial"
+          model="$RUNNER_TEMP/tm-model-trial/candidate.gguf"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 300 --max-filesize 639446688 --output "$model" 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf'
+          test "$(stat -c %s "$model")" = 639446688
+          printf '%s  %s\n' 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031 "$model" | sha256sum -c -
+          chmod 400 "$model"
+          timeout 120 adb push "$model" /data/local/tmp/tm-model-trial/candidate.gguf
+          adb shell chmod 400 /data/local/tmp/tm-model-trial/candidate.gguf
+          test "$(adb shell stat -c %s /data/local/tmp/tm-model-trial/candidate.gguf | tr -d '\r')" = 639446688
+          printf 'publisher_revision=23749fefcc72300e3a2ad315e1317431b06b590a\nbytes=639446688\nsha256=9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031\n' > evidence/model-identity.txt
+          rm -f "$model"
+      - name: Cancel the isolated native process, then prove real bounded generation
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 210 adb shell '/data/local/tmp/tm-model-trial/lab --synthetic-case english /data/local/tmp/tm-model-trial/candidate.gguf & p=$!; sleep 1; kill -TERM "$p" || exit 71; wait "$p"; code=$?; echo "exit_code=$code"; test "$code" = 130' > evidence/cancel.txt 2>&1
+          for case in english filipino; do
+            timeout 210 adb shell "/data/local/tmp/tm-model-trial/lab --synthetic-case $case /data/local/tmp/tm-model-trial/candidate.gguf" > "evidence/$case.txt" 2>&1
+          done
+          python3 labs/android-inference-trial/validate.py evidence
+          echo "workflow_source=$GITHUB_SHA" > evidence/workflow-source.txt
+      - name: Remove temporary model copies only
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/tm-model-trial/candidate.gguf"
+          if command -v adb >/dev/null && adb get-state >/dev/null 2>&1; then
+            adb shell rm -f /data/local/tmp/tm-model-trial/candidate.gguf /data/local/tmp/tm-model-trial/lab
+            adb shell rmdir /data/local/tmp/tm-model-trial || true
+          fi
+      - name: Retain only synthetic diagnostic evidence (never weights)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-real-model-trial-${{ github.sha }}
+          path: |
+            evidence/*.txt
+            evidence/*.json
+            evidence/binary-SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 7
