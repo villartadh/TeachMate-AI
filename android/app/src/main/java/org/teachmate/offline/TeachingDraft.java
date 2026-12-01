@@ -25,6 +25,7 @@ public interface TeachingDraft {
         if ("worksheet".equals(kind)) return WorksheetDraft.fromEnvelope(envelope);
         if ("reviewer".equals(kind)) return ReviewerDraft.fromEnvelope(envelope);
         if ("rubric".equals(kind)) return RubricDraft.fromEnvelope(envelope);
+        if ("lesson".equals(kind)) return LessonDraft.fromEnvelope(envelope);
         throw new IllegalArgumentException("Unsupported teaching draft");
     }
 }

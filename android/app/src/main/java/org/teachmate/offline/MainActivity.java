@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /** Native, offline manual teaching toolkit. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108;
+    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108, DESKTOP_LESSON = 109, IMPORT_DESKTOP_LESSON = 110;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ReviewGate reviewed = new ReviewGate();
     private TeachingDraft draft = new QuizDraft();
@@ -39,7 +39,11 @@ public final class MainActivity extends Activity {
     private EditText criterionName;
     private final EditText[] levelFields = new EditText[4], descriptorFields = new EditText[4];
     private final EditText[] choices = new EditText[4];
-    private Spinner language, answer;
+    private Spinner language, answer, grade, subject, lessonFormat;
+    private EditText lessonText;
+    private final EditText[] lessonEntries = new EditText[LessonDraft.LIST_MAX];
+    private TextView lessonSection;
+    private Button addEntry, removeEntry, desktopExport, desktopImport;
     private TextView counter, status, reviewState, maximum;
     private Button previous, next, add, remove, open, save, review, student, teacher, studentDocx, teacherDocx;
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
@@ -58,26 +62,31 @@ public final class MainActivity extends Activity {
     private boolean worksheet() { return "worksheet".equals(draft.kind()); }
     private boolean reviewer() { return "reviewer".equals(draft.kind()); }
     private boolean rubric() { return "rubric".equals(draft.kind()); }
+    private boolean lesson() { return "lesson".equals(draft.kind()); }
     private boolean quiz() { return "assessment".equals(draft.kind()); }
     private boolean pairedCopies() { return quiz() || worksheet(); }
     private static String toolName(String kind) { return "assessment".equals(kind) ? "quiz" : kind; }
     private String toolName() { return toolName(draft.kind()); }
-    private String itemName() { return worksheet() ? "activity" : reviewer() ? "concept" : rubric() ? "criterion" : "question"; }
-    private String itemPlural() { return worksheet() ? "activities" : reviewer() ? "concepts" : rubric() ? "criteria" : "questions"; }
+    private String itemName() { return lesson() ? "section" : worksheet() ? "activity" : reviewer() ? "concept" : rubric() ? "criterion" : "question"; }
+    private String itemPlural() { return lesson() ? "sections" : worksheet() ? "activities" : reviewer() ? "concepts" : rubric() ? "criteria" : "questions"; }
     private static String libraryItemLabel(TeachingDraft d) {
         switch(d.kind()) {
             case "worksheet": return " activities";
             case "reviewer": return " concepts";
             case "rubric": return " criteria";
+            case "lesson": return " sections";
             default: return " question(s)";
         }
     }
     private String reviewDescription() {
-        return worksheet() ? " activities and expected answers" : reviewer() ? " concepts and explanations" : rubric() ? " criteria, performance levels and scoring descriptors" : " questions, choices and correct answers";
+        return lesson() ? " lesson sections, learning objectives and teaching materials" : worksheet() ? " activities and expected answers" : reviewer() ? " concepts and explanations" : rubric() ? " criteria, performance levels and scoring descriptors" : " questions, choices and correct answers";
     }
     private String capitalTool() { String value=toolName(); return Character.toUpperCase(value.charAt(0))+value.substring(1); }
     private void buildWorkspace() {
         question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null; criterionName = null; maximum = null; teacher = null; teacherDocx = null;
+        grade=null;subject=null;lessonFormat=null;lessonText=null;lessonSection=null;
+        addEntry=null;removeEntry=null;desktopExport=null;desktopImport=null;
+        java.util.Arrays.fill(lessonEntries,null);
         java.util.Arrays.fill(levelFields,null); java.util.Arrays.fill(descriptorFields,null); switchTools.clear();
         java.util.Arrays.fill(choices, null);
         // Never let the platform autosave teacher content in instance-state bundles or Android backups.
@@ -106,14 +115,40 @@ public final class MainActivity extends Activity {
         label(content, "Manual authoring • No account, AI connection or network permission.", 15);
         label(content, "Private drafts and backups contain answers. Save explicitly to the private library or a local file before leaving. Unsaved edits are not recovered automatically.", 14);
         LinearLayout tools = row(content);
-        for (String kind : new String[]{"assessment","worksheet","reviewer","rubric"}) {
-            if (!kind.equals(draft.kind())) switchTools.add(button(tools, "Open " + toolName(kind) + " maker", () -> switchWorkspace(kind)));
+        for (String kind : new String[]{"assessment","worksheet","reviewer","rubric","lesson"}) {
+            if (!kind.equals(draft.kind())) {
+                if(switchTools.size()==2)tools=row(content);
+                switchTools.add(button(tools, "Open " + toolName(kind) + " maker", () -> switchWorkspace(kind)));
+            }
         }
         label(content, capitalTool() + " title", 16);
-        title = field(content, "Enter " + toolName() + " title", 1, rubric() ? RubricDraft.TITLE_MAX : QuizDraft.MAX_TEXT);
+        title = field(content, "Enter " + toolName() + " title", 1, lesson() ? LessonDraft.CONTEXT_MAX : rubric() ? RubricDraft.TITLE_MAX : QuizDraft.MAX_TEXT);
         label(content, "Draft language", 16);
         language = spinner(content, new String[]{"English", "Filipino"});
-        if (rubric()) {
+        if (lesson()) {
+            label(content,"Grade level",16);grade=spinner(content,LessonDraft.GRADES);
+            label(content,"Subject",16);subject=spinner(content,LessonDraft.SUBJECTS);
+            label(content,"Lesson format",16);lessonFormat=spinner(content,LessonDraft.FORMATS);
+            counter=label(content,"",20);
+            lessonSection=label(content,"",19);
+            lessonText=field(content,"Enter lesson section",5,LessonDraft.SECTION_MAX);
+            for(int i=0;i<lessonEntries.length;i++)lessonEntries[i]=field(content,"List item "+(i+1),2,LessonDraft.ITEM_MAX);
+            LinearLayout entryActions=row(content);
+            addEntry=button(entryActions,"Add list item",()->{
+                capture();LessonDraft work=(LessonDraft)draft;
+                if(LessonDraft.isList(index)&&work.entries(index).size()<LessonDraft.LIST_MAX){
+                    invalidateReview();work.entries(index).add("");showDraft();
+                }
+            });
+            removeEntry=button(entryActions,"Remove last item",()->{
+                capture();LessonDraft work=(LessonDraft)draft;
+                if(LessonDraft.isList(index)&&work.entries(index).size()>1)new AlertDialog.Builder(this)
+                    .setTitle("Remove last list item?").setMessage("This removes only the last item of this section.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{
+                        invalidateReview();work.entries(index).remove(work.entries(index).size()-1);showDraft();
+                    }).show();
+            });
+        } else if (rubric()) {
             label(content, "Scoring instructions", 16);
             instructions = field(content, "Enter scoring instructions", 3, RubricDraft.INSTRUCTIONS_MAX);
             maximum = label(content, "", 16);
@@ -181,11 +216,17 @@ public final class MainActivity extends Activity {
                     showDraft();
                 }).show();
         });
+        if(lesson())edit.setVisibility(View.GONE);
         label(content, "Private draft recovery", 19);
         save = button(content, "Save private draft (.json)", this::saveDraft);
         open = button(content, "Open private " + toolName() + " draft", this::openDraft);
+        if(lesson()){
+            label(content,"Desktop lesson transfer (one lesson per JSON file; private, not a classroom export). Desktop files have no display-language field; import uses your selected language. Repeated unchanged exports are duplicates on desktop; edits create a new copy.",14);
+            desktopImport=button(content,"Import desktop lesson backup",()->openFile(IMPORT_DESKTOP_LESSON));
+            desktopExport=button(content,"Export desktop lesson backup",this::exportDesktopLesson);
+        }
         label(content, "On-device private library", 19);
-        label(content, "Save up to 30 teaching snapshots (8 MiB total). Back up before uninstalling. Backups are not encrypted; reviewer/rubric backups require Alpha.5 or later.", 14);
+        label(content, "Save up to 30 teaching snapshots (8 MiB total). Back up before uninstalling. Backups are not encrypted; reviewer/rubric backups require Alpha.5 or later; lesson backups require Alpha.7 or later.", 14);
         librarySave = button(content, "Save to private library", this::saveToLibrary);
         libraryBrowse = button(content, "Browse private library", this::browseLibrary);
         libraryBackup = button(content, "Backup private library", this::backupLibrary);
@@ -276,6 +317,7 @@ public final class MainActivity extends Activity {
             case "worksheet": blank=new WorksheetDraft(); break;
             case "reviewer": blank=new ReviewerDraft(); break;
             case "rubric": blank=new RubricDraft(); break;
+            case "lesson": blank=new LessonDraft(); break;
             default: throw new IllegalArgumentException("Unsupported tool");
         }
         new AlertDialog.Builder(this).setTitle("Switch teaching workspace?")
@@ -295,7 +337,15 @@ public final class MainActivity extends Activity {
     private void capture() {
         draft.setTitle(title.getText().toString());
         draft.setLanguage(language.getSelectedItemPosition() == 1 ? "Filipino" : "English");
-        if (rubric()) {
+        if (lesson()) {
+            LessonDraft work=(LessonDraft)draft;
+            work.gradeLevel=(String)grade.getSelectedItem();work.subject=(String)subject.getSelectedItem();
+            work.format=(String)lessonFormat.getSelectedItem();
+            if(LessonDraft.isList(index)){
+                java.util.List<String> entries=work.entries(index);
+                for(int i=0;i<entries.size();i++)entries.set(i,lessonEntries[i].getText().toString());
+            }else work.setSection(index,lessonText.getText().toString());
+        } else if (rubric()) {
             RubricDraft work=(RubricDraft)draft;
             work.instructions=instructions.getText().toString();
             RubricDraft.Criterion c=work.criteria.get(index);
@@ -330,7 +380,24 @@ public final class MainActivity extends Activity {
         displaying = true;
         title.setText(draft.getTitle());
         language.setSelection("Filipino".equals(draft.getLanguage()) ? 1 : 0);
-        if (rubric()) {
+        if (lesson()) {
+            LessonDraft work=(LessonDraft)draft;
+            grade.setSelection(java.util.Arrays.asList(LessonDraft.GRADES).indexOf(work.gradeLevel));
+            subject.setSelection(java.util.Arrays.asList(LessonDraft.SUBJECTS).indexOf(work.subject));
+            lessonFormat.setSelection(java.util.Arrays.asList(LessonDraft.FORMATS).indexOf(work.format));
+            // Keep UI labels in English for predictability, while export headings use selected language.
+            lessonSection.setText(LessonDraft.EN[index]);
+            boolean list=LessonDraft.isList(index);
+            lessonText.setVisibility(list?View.GONE:View.VISIBLE);
+            lessonText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(LessonDraft.limit(index))});
+            lessonText.setText(list?"":work.section(index));
+            int count=list?work.entries(index).size():0;
+            for(int i=0;i<lessonEntries.length;i++){
+                lessonEntries[i].setVisibility(i<count?View.VISIBLE:View.GONE);
+                lessonEntries[i].setText(i<count?work.entries(index).get(i):"");
+            }
+            addEntry.setVisibility(list?View.VISIBLE:View.GONE);removeEntry.setVisibility(list?View.VISIBLE:View.GONE);
+        } else if (rubric()) {
             RubricDraft work=(RubricDraft)draft;
             instructions.setText(work.instructions);
             RubricDraft.Criterion c=work.criteria.get(index);
@@ -379,7 +446,14 @@ public final class MainActivity extends Activity {
         reviewState.setText(reviewed.isReviewed() ? "Reviewed — classroom exports unlocked." : "Not reviewed. Complete all " + itemPlural() + ", then review.");
         title.setEnabled(!busy);
         language.setEnabled(!busy);
-        if (rubric()) {
+        if(lesson()){
+            LessonDraft work=(LessonDraft)draft;boolean list=LessonDraft.isList(index);
+            grade.setEnabled(!busy);subject.setEnabled(!busy);lessonFormat.setEnabled(!busy);lessonText.setEnabled(!busy);
+            for(EditText entry:lessonEntries)entry.setEnabled(!busy);
+            addEntry.setEnabled(!busy&&list&&work.entries(index).size()<LessonDraft.LIST_MAX);
+            removeEntry.setEnabled(!busy&&list&&work.entries(index).size()>1);
+            desktopImport.setEnabled(!busy);desktopExport.setEnabled(!busy);
+        } else if (rubric()) {
             instructions.setEnabled(!busy); criterionName.setEnabled(!busy);
             for (int i=0;i<4;i++){levelFields[i].setEnabled(!busy);descriptorFields[i].setEnabled(!busy);}
         } else if (worksheet() || reviewer()) {
@@ -412,7 +486,10 @@ public final class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable e) { if (!displaying) invalidateReview(); }
         };
         title.addTextChangedListener(watcher);
-        if (rubric()) {
+        if(lesson()){
+            lessonText.addTextChangedListener(watcher);
+            for(EditText entry:lessonEntries)entry.addTextChangedListener(watcher);
+        } else if (rubric()) {
             instructions.addTextChangedListener(watcher); criterionName.addTextChangedListener(watcher);
             for(int i=0;i<4;i++){levelFields[i].addTextChangedListener(watcher);descriptorFields[i].addTextChangedListener(watcher);}
         } else if (worksheet() || reviewer()) {
@@ -428,6 +505,12 @@ public final class MainActivity extends Activity {
                 if (displaying) return;
                 if (parent == language && position != ("Filipino".equals(draft.getLanguage()) ? 1 : 0))
                     invalidateReview();
+                if(lesson()){
+                    LessonDraft work=(LessonDraft)draft;
+                    if(parent==grade&&!LessonDraft.GRADES[position].equals(work.gradeLevel)
+                        ||parent==subject&&!LessonDraft.SUBJECTS[position].equals(work.subject)
+                        ||parent==lessonFormat&&!LessonDraft.FORMATS[position].equals(work.format))invalidateReview();
+                }
                 if (quiz() && parent == answer && position != ((QuizDraft) draft).items.get(index).answer + 1)
                     invalidateReview();
             }
@@ -435,6 +518,7 @@ public final class MainActivity extends Activity {
         };
         language.setOnItemSelectedListener(selection);
         if (answer != null) answer.setOnItemSelectedListener(selection);
+        if(lesson()){grade.setOnItemSelectedListener(selection);subject.setOnItemSelectedListener(selection);lessonFormat.setOnItemSelectedListener(selection);}
     }
     private void reviewDraft() {
         capture();
@@ -660,18 +744,24 @@ public final class MainActivity extends Activity {
             pendingSave = null; pendingRequest = 0; setBusy(false); report("No document picker available.");
         }
     }
-    private void openDraft() {
+    private void exportDesktopLesson(){
         capture();
-        pendingRequest = OPEN;
+        try{startWrite(DESKTOP_LESSON,LessonInterchange.exportBackup((LessonDraft)draft),"application/json","teachmate-desktop-lesson.json");}
+        catch(IllegalArgumentException invalid){report("Enter a lesson topic and valid context before desktop transfer. Current draft retained.");}
+    }
+    private void openDraft() { openFile(OPEN); }
+    private void openFile(int request) {
+        capture();
+        pendingRequest = request;
         setBusy(true);
-        try { startActivityForResult(documentIntent(Intent.ACTION_OPEN_DOCUMENT, "*/*"), OPEN); }
+        try { startActivityForResult(documentIntent(Intent.ACTION_OPEN_DOCUMENT, "*/*"), request); }
         catch (ActivityNotFoundException | SecurityException unavailable) {
             pendingRequest = 0; setBusy(false); report("No document picker available.");
         }
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX) return;
+        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX && request != DESKTOP_LESSON && request != IMPORT_DESKTOP_LESSON) return;
         if (pendingRequest != 0 && request != pendingRequest) return;
         Uri uri = data == null ? null : data.getData();
         byte[] snapshot = pendingSave;
@@ -684,15 +774,15 @@ public final class MainActivity extends Activity {
         if (!"content".equals(uri.getScheme())) {
             setBusy(false); report("Unsupported document location; current draft retained."); return;
         }
-        if (activeRequest != request || (request != OPEN && request != RESTORE_LIBRARY && snapshot == null)) {
+        if (activeRequest != request || (request != OPEN && request != IMPORT_DESKTOP_LESSON && request != RESTORE_LIBRARY && snapshot == null)) {
             setBusy(false); report("File operation interrupted. Reopen or save again."); return;
         }
         setBusy(true);
-        report(request == OPEN || request == RESTORE_LIBRARY ? "Validating selected file…" : "Writing selected file…");
+        report(request == OPEN || request == IMPORT_DESKTOP_LESSON || request == RESTORE_LIBRARY ? "Validating selected file…" : "Writing selected file…");
         if (request == RESTORE_LIBRARY) { readLibraryBackup(uri); return; }
-        final String currentKind = draft.kind();
+        final String currentKind = draft.kind(), currentLanguage=draft.getLanguage();
         files.execute(() -> {
-            if (request != OPEN) {
+            if (request != OPEN && request != IMPORT_DESKTOP_LESSON) {
                 String message;
                 try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
                     if (output == null) throw new java.io.IOException("No output");
@@ -701,9 +791,10 @@ public final class MainActivity extends Activity {
                     message = request == SAVE
                         ? "Private draft snapshot saved. Later edits are not saved automatically. Keep the file private; it includes answers."
                         : request == BACKUP_LIBRARY ? "Private library backup saved. Keep it private; it contains answers."
-                        : request == STUDENT_DOCX ? ("reviewer".equals(currentKind) ? "Reviewer Word saved." : "rubric".equals(currentKind) ? "Rubric Word saved." : "Student Word saved; no answer key appended.")
+                        : request == DESKTOP_LESSON ? "Private desktop lesson backup saved."
+                        : request == STUDENT_DOCX ? ("lesson".equals(currentKind) ? "Lesson Word saved." : "reviewer".equals(currentKind) ? "Reviewer Word saved." : "rubric".equals(currentKind) ? "Rubric Word saved." : "Student Word saved; no answer key appended.")
                         : request == TEACHER_DOCX ? "Teacher Word saved; keep the answer key private."
-                        : request == STUDENT ? ("reviewer".equals(currentKind) ? "Reviewer text saved." : "rubric".equals(currentKind) ? "Rubric text saved." : "Student text saved; no answer key appended.")
+                        : request == STUDENT ? ("lesson".equals(currentKind) ? "Lesson text saved." : "reviewer".equals(currentKind) ? "Reviewer text saved." : "rubric".equals(currentKind) ? "Rubric text saved." : "Student text saved; no answer key appended.")
                         : "Teacher text saved; keep the answer key private.";
                 } catch (Exception failed) { message = "Save failed; current draft retained. The selected output may be incomplete."; }
                 final String outcome = message;
@@ -712,11 +803,12 @@ public final class MainActivity extends Activity {
                 final TeachingDraft candidate;
                 try (InputStream input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new java.io.IOException("No input");
-                    candidate = TeachingDraft.decode(QuizDraft.readBounded(input));
+                    byte[] bytes=QuizDraft.readBounded(input);
+                    candidate = request==IMPORT_DESKTOP_LESSON?LessonInterchange.importBackup(bytes,currentLanguage):TeachingDraft.decode(bytes);
                     if (!currentKind.equals(candidate.kind())) throw new IllegalArgumentException("Wrong draft kind");
                 } catch (Exception invalid) {
                     runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) {
-                        setBusy(false); report("Invalid or unreadable private " + toolName() + " draft; current draft retained.");
+                        setBusy(false); report(request==IMPORT_DESKTOP_LESSON?"Invalid desktop lesson file; select a supported one-lesson schema-1 backup. Current draft retained.":"Invalid or unreadable private " + toolName() + " draft; current draft retained.");
                     } });
                     return;
                 }
@@ -729,7 +821,7 @@ public final class MainActivity extends Activity {
                         .setNegativeButton("Cancel", (d, w) -> { setBusy(false); report("Import cancelled; current draft retained."); })
                         .setPositiveButton("Replace", (d, w) -> {
                             replaceCurrent(candidate);
-                            report("Private draft reopened. Teacher review is required before classroom export.");
+                            report(request==IMPORT_DESKTOP_LESSON?"Desktop lesson imported. Teacher review required; selected display language retained.":"Private draft reopened. Teacher review is required before classroom export.");
                         })
                         .setOnCancelListener(d -> { setBusy(false); report("Import cancelled; current draft retained."); }).show();
                 });

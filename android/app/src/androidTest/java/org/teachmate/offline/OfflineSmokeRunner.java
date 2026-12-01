@@ -46,7 +46,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             ui.setServiceInfo(info);
             if (restartPhase) {
                 verifyRestart();
-                result.putString("stream", "\nTEACHMATE_ANDROID_RESTART_PASS: new process, private mixed library persists, incomplete and complete quiz and worksheet and complete reviewer and rubric snapshots recover, review reset\n");
+                result.putString("stream", "\nTEACHMATE_ANDROID_RESTART_PASS: new process, private mixed library persists, incomplete and complete quiz and worksheet and complete reviewer and rubric and lesson snapshots recover, review reset\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }
@@ -143,7 +143,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             exerciseLibrary();
             exerciseWorksheet();
             exerciseNewTools();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            exerciseLesson();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -507,31 +508,107 @@ public final class OfflineSmokeRunner extends Instrumentation {
         resumeSnapshot(newToolLabel(2,"Synthetic reviewer","concepts"));checkToolTitle("reviewer","Synthetic reviewer");
         resumeSnapshot(newToolLabel(1,"Synthetic rubric","criteria"));checkToolTitle("rubric","Synthetic rubric");
     }
+    private Spinner lessonSpinner(String first){
+        return (Spinner)find(root(),v->v instanceof Spinner&&first.equals(((Spinner)v).getItemAtPosition(0)));
+    }
+    private void openDesktopLesson(String file){
+        tapApp("Import desktop lesson backup");selectDownloads();clickLocalFile(file);
+    }
+    private void exerciseLesson(){
+        stage="lesson native fixed-section authoring";
+        tapApp("Open lesson maker");clickAppDialog("Switch");waitStatus("Blank lesson ready.");
+        expectLocked(true);
+        onMain(()->{
+            field(root(),"Enter lesson title").setText("Synthetic lesson");
+            lessonSpinner("Grade 4").setSelection(2);
+            ((Spinner)find(root(),v->v instanceof Spinner&&((Spinner)v).getCount()==6)).setSelection(3);
+            lessonSpinner("ILAW").setSelection(1);
+            field(root(),"Enter lesson section").setText("Explain the water cycle.");
+        });
+        tapApp("Review completed lesson");clickAppDialog("OK");waitStatus("Learning Objectives:");expectLocked(true);
+        onMain(()->{
+            button(root(),"Next").performClick();
+            field(root(),"List item 1").setText("Identify evaporation and condensation.");
+            button(root(),"Add list item").performClick();
+            field(root(),"List item 2").setText("Describe how water returns to Earth.");
+            button(root(),"Add list item").performClick();
+            field(root(),"List item 3").setText("Temporary item");
+        });
+        tapApp("Remove last item");clickAppDialog("Remove");
+        onMain(()->{
+            expect(field(root(),"List item 3").getVisibility()==View.GONE,"last list item removed");
+            button(root(),"Next").performClick();
+            field(root(),"Enter lesson section").setText("Learners observe everyday changes in water.");
+            button(root(),"Next").performClick();
+            field(root(),"List item 1").setText("Water cycle diagram");
+            button(root(),"Add list item").performClick();
+            field(root(),"List item 2").setText("Paper and pencils");
+            String[] texts={"Ask learners where puddles go.","Describe evaporation, condensation and precipitation.",
+                "Label a diagram together.","Draw and label an individual diagram.",
+                "Explain the three stages in a short response.","Observe and record a water-related change at home.",
+                "Use picture cards to revisit each stage.","Compare the water cycle in two local settings."};
+            for(String value:texts){button(root(),"Next").performClick();field(root(),"Enter lesson section").setText(value);}
+            expect(text(root(),"Section 12 of 12")!=null,"last section");
+            expect(!button(root(),"Next").isEnabled(),"fixed section boundary");
+        });
+        toolReview("lesson");
+        onMain(()->lessonSpinner("ILAW").setSelection(0));expectLocked(true);
+        onMain(()->lessonSpinner("ILAW").setSelection(1));expectLocked(true);
+        toolReview("lesson");
+        stage="lesson actual private JSON, classroom text and Word, private desktop export";
+        saveWithPicker("Save private draft (.json)","Private draft snapshot saved.");
+        saveWithPicker("Export lesson text","Lesson text saved.");
+        cancelWordPicker("Export lesson Word");
+        saveWithPicker("Export lesson Word","Lesson Word saved.");
+        saveWithPicker("Export desktop lesson backup","Private desktop lesson backup saved.");
+        openDesktopLesson("teachmate-private-library-v3.tmlib");waitStatus("Invalid desktop lesson file;");expectLocked(false);
+        stage="lesson real desktop import cancel and replace";
+        onMain(()->field(root(),"Enter lesson title").setText("Unsaved lesson"));
+        openDesktopLesson("teachmate-desktop-lesson.json");clickAppDialog("Cancel");waitStatus("Import cancelled;");
+        checkToolTitle("lesson","Unsaved lesson");
+        openDesktopLesson("teachmate-desktop-lesson.json");clickAppDialog("Replace");waitStatus("Desktop lesson imported.");
+        checkToolTitle("lesson","Synthetic lesson");expectLocked(true);
+        onMain(()->{
+            expect(lessonSpinner("Grade 4").getSelectedItemPosition()==2,"grade transfer");
+            expect(lessonSpinner("ILAW").getSelectedItemPosition()==1,"format transfer");
+            expect(field(root(),"Enter lesson section").getText().toString().equals("Explain the water cycle."),"competency transfer");
+            button(root(),"Next").performClick();
+            expect(field(root(),"List item 2").getText().toString().equals("Describe how water returns to Earth."),"objectives transfer");
+        });
+        stage="lesson private JSON reopen and mixed library v4";
+        openToolFile("lesson","teachmate-lesson-draft.json");clickAppDialog("Replace");waitStatus("Private draft reopened.");expectLocked(true);
+        tapApp("Save to private library");waitStatus("Private library snapshot saved (7 of 30).");
+        saveWithPicker("Backup private library","Private library backup saved.");
+        restoreWithPicker("teachmate-private-library-v3.tmlib");clickAppDialog("Restore library");waitStatus("Private library restored (6 snapshots);");
+        checkToolTitle("lesson","Synthetic lesson");
+        restoreWithPicker("teachmate-private-library-v4.tmlib");clickAppDialog("Restore library");waitStatus("Private library restored (7 snapshots);");
+        resumeSnapshot("1. Synthetic lesson · 12 sections · English");checkToolTitle("lesson","Synthetic lesson");expectLocked(true);
+    }
     private void verifyRestart() {
         stage = "new process persistent mixed on-device library";
         checkTitle("");
         expectLocked(true);
-        resumeSnapshot(rowLabel(5, "Unfinished synthetic draft"));
+        resumeSnapshot(rowLabel(6, "Unfinished synthetic draft"));
         checkTitle("Unfinished synthetic draft");
         onMain(() -> {
             button(root(), "Next").performClick();
             expect(field(root(), "Enter a question").getText().toString().isEmpty(), "incomplete quiz after restart");
         });
-        resumeSnapshot(rowLabel(6, "Synthetic test quiz"));
+        resumeSnapshot(rowLabel(7, "Synthetic test quiz"));
         checkTitle("Synthetic test quiz");
         onMain(() -> {
             expect(answerSpinner().getSelectedItemPosition() == 2, "first answer persisted");
             button(root(), "Next").performClick();
             expect(answerSpinner().getSelectedItemPosition() == 4, "second answer persisted");
         });
-        resumeSnapshot(worksheetLabel(3,"Unfinished worksheet"));
+        resumeSnapshot(worksheetLabel(4,"Unfinished worksheet"));
         checkWorksheetTitle("Unfinished worksheet");
         onMain(() -> {
             button(root(), "Next").performClick();
             expect(field(root(), "Enter activity text").getText().toString().isEmpty(), "incomplete worksheet after restart");
             expect(field(root(), "Enter expected answer").getText().toString().isEmpty(), "incomplete expected answer after restart");
         });
-        resumeSnapshot(worksheetLabel(4,"Synthetic worksheet"));
+        resumeSnapshot(worksheetLabel(5,"Synthetic worksheet"));
         checkWorksheetTitle("Synthetic worksheet");
         onMain(() -> {
             expect(field(root(), "Enter worksheet instructions").getText().toString().equals("Sagutin ang bawat gawain."), "worksheet instructions persisted");
@@ -539,20 +616,26 @@ public final class OfflineSmokeRunner extends Instrumentation {
             button(root(), "Next").performClick();
             expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer two"), "worksheet second answer persisted");
         });
-        resumeSnapshot(newToolLabel(2,"Synthetic reviewer","concepts"));
+        resumeSnapshot(newToolLabel(3,"Synthetic reviewer","concepts"));
         checkToolTitle("reviewer","Synthetic reviewer");
         onMain(() -> {
             expect(field(root(),"Enter reviewer overview").getText().toString().equals("Review the concepts."),"reviewer overview persisted");
             button(root(),"Next").performClick();
             expect(field(root(),"Enter explanation").getText().toString().equals("Second explanation"),"reviewer explanation persisted");
         });
-        resumeSnapshot(newToolLabel(1,"Synthetic rubric","criteria"));
+        resumeSnapshot(newToolLabel(2,"Synthetic rubric","criteria"));
         checkToolTitle("rubric","Synthetic rubric");
         onMain(() -> {
             expect(field(root(),"Level 4 label").getText().toString().equals("Excellent"),"rubric levels persisted");
             expect(field(root(),"Descriptor (4 points)").getText().toString().equals("First descriptor 4"),"rubric first descriptor persisted");
             button(root(),"Next").performClick();
             expect(field(root(),"Descriptor (1 points)").getText().toString().equals("Second descriptor 1"),"rubric second descriptor persisted");
+        });
+        resumeSnapshot("1. Synthetic lesson · 12 sections · English");checkToolTitle("lesson","Synthetic lesson");expectLocked(true);
+        onMain(()->{
+            expect(field(root(),"Enter lesson section").getText().toString().equals("Explain the water cycle."),"lesson after restart");
+            button(root(),"Next").performClick();
+            expect(field(root(),"List item 2").getText().toString().equals("Describe how water returns to Earth."),"lesson objective after restart");
         });
     }
     private void onMain(Runnable action) {
@@ -579,7 +662,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
     }
     private void expectLocked(boolean locked) {
         onMain(() -> {
-            View single = find(root(),v -> v instanceof Button && ("Export reviewer text".equals(((Button)v).getText().toString()) || "Export rubric text".equals(((Button)v).getText().toString())));
+            View single = find(root(),v -> v instanceof Button && ("Export reviewer text".equals(((Button)v).getText().toString()) || "Export rubric text".equals(((Button)v).getText().toString()) || "Export lesson text".equals(((Button)v).getText().toString())));
             if(single != null) {
                 String name=((Button)single).getText().toString().replace(" text"," Word");
                 expect(single.isEnabled()!=locked && button(root(),name).isEnabled()!=locked,"single text and Word review gate "+locked);

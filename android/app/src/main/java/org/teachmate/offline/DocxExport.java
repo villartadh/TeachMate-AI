@@ -96,6 +96,15 @@ final class DocxExport {
             paragraph(out,"Normal",item.explanation);
         }
     }
+    private static void lesson(StringBuilder out,LessonDraft draft) {
+        title(out,draft); paragraph(out,"Normal",draft.metadata());
+        for(int i=0;i<draft.itemCount();i++){
+            paragraph(out,"LessonHeading",draft.label(i));
+            if(LessonDraft.isList(i)){
+                for(String entry:draft.entries(i)) paragraph(out,"Choice","• "+QuizReview.trimmed(entry));
+            }else paragraph(out,"LessonBody",draft.section(i));
+        }
+    }
     private static void rubric(StringBuilder out,RubricDraft draft) {
         boolean fil=filipino(draft);
         String points=fil?"Puntos":"Points", level=fil?"Antas":"Level", descriptor=fil?"Paglalarawan":"Descriptor",
@@ -142,7 +151,7 @@ final class DocxExport {
             +("Normal".equals(id)?"":"<w:basedOn w:val=\"Normal\"/>")
             +"<w:pPr>"+pPr+"</w:pPr>"+(rPr.isEmpty()?"":"<w:rPr>"+rPr+"</w:rPr>")+"</w:style>";
     }
-    private static String styles(String language, boolean includeAnswerStyle) {
+    private static String styles(String language, boolean includeAnswerStyle, boolean includeLessonStyle) {
         String base="<w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:eastAsia=\"Arial\" w:cs=\"Arial\"/><w:color w:val=\"000000\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\""+("Filipino".equals(language)?"fil-PH":"en-US")+"\"/>";
         String cell="<w:spacing w:after=\"0\" w:line=\"260\" w:lineRule=\"auto\"/>";
         String small="<w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/>";
@@ -158,6 +167,8 @@ final class DocxExport {
             +style("TableCenter","Table Center",cell+"<w:jc w:val=\"center\"/>",small)
             +style("TableHead","Table Header",cell,"<w:b/>"+small)
             +style("TableHeadCenter","Centered Table Header",cell+"<w:jc w:val=\"center\"/>","<w:b/>"+small)
+            +(includeLessonStyle?style("LessonHeading","Lesson section heading","<w:keepNext/><w:spacing w:before=\"80\" w:after=\"40\"/><w:outlineLvl w:val=\"1\"/>","<w:b/><w:sz w:val=\"24\"/><w:szCs w:val=\"24\"/>")
+                +style("LessonBody","Lesson body","<w:spacing w:after=\"60\" w:line=\"264\" w:lineRule=\"auto\"/>",""):"")
             +"</w:styles>";
     }
     static byte[] generate(TeachingDraft draft,boolean teacher) {
@@ -167,6 +178,7 @@ final class DocxExport {
             case "worksheet": worksheet(body,(WorksheetDraft)draft,teacher);break;
             case "reviewer": reviewer(body,(ReviewerDraft)draft);break;
             case "rubric": rubric(body,(RubricDraft)draft);break;
+            case "lesson": lesson(body,(LessonDraft)draft);break;
             default: throw new IllegalArgumentException("Unsupported kind");
         }
         body.append("<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>");
@@ -176,7 +188,7 @@ final class DocxExport {
             entry(zip,"[Content_Types].xml",types);
             entry(zip,"_rels/.rels",XML+"<Relationships xmlns=\""+R+"\"><Relationship Id=\"rId1\" Type=\""+OFFICE+"officeDocument\" Target=\"word/document.xml\"/></Relationships>");
             entry(zip,"word/document.xml",body.toString());
-            entry(zip,"word/styles.xml",styles(draft.getLanguage(),teacher && ("assessment".equals(draft.kind()) || "worksheet".equals(draft.kind()))));
+            entry(zip,"word/styles.xml",styles(draft.getLanguage(),teacher && ("assessment".equals(draft.kind()) || "worksheet".equals(draft.kind())),"lesson".equals(draft.kind())));
             entry(zip,"word/_rels/document.xml.rels",XML+"<Relationships xmlns=\""+R+"\"><Relationship Id=\"rId1\" Type=\""+OFFICE+"styles\" Target=\"styles.xml\"/></Relationships>");
         }catch(IOException failure){throw new IllegalStateException("Unable to generate Word document",failure);}
         return bytes.toByteArray();

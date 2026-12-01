@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent exact-content and closed-package checks on the six real Android Word exports."""
+"""Independent exact-content and closed-package checks on the seven real Android Word exports."""
 import json
 from pathlib import Path
 import sys
@@ -98,3 +98,18 @@ for table,criterion in zip(tables,d["criteria"]):
     assert sum(int(col.attrib[W+"w"]) for col in table.findall(W+"tblGrid/"+W+"gridCol"))==9360
     assert table.find(W+"tblPr/"+W+"tblLayout").attrib[W+"type"]=="fixed"
 print("PASS actual rubric Word: exact criteria, repeated table headers, score rows 4–1, blank scores, exact maximum")
+
+d=draft("lesson");b,_=verify_package("teachmate-lesson.docx")
+labels=["Learning Competency","Learning Objectives","Learner Context","Learning Materials","Pre-Lesson Activity","Learning Experience",
+        "Guided Practice","Independent Practice","Assessment","Assignment","Remediation","Enrichment"]
+keys=["learningCompetency","objectives","learnerContext","materials","preLesson","learningExperience","guidedPractice","independentPractice","assessment","assignment","remediation","enrichment"]
+expected=[d["topic"]," · ".join(d[x] for x in ["gradeLevel","subject","format"])]
+lines=list(expected)
+for key,label in zip(keys,labels):
+    value=d["plan"][key]
+    chunks=["• "+x for x in value] if isinstance(value,list) else [value]
+    expected.extend([label,*chunks])
+    lines.extend(["",label,*chunks])
+assert paragraphs(b)==expected and not b.findall(W+"tbl")
+assert (root/"teachmate-lesson.txt").read_text(encoding="utf-8")=="\n".join(lines)+"\n"
+print("PASS actual lesson text and Word: same twelve sections, list items, grade, subject and format")

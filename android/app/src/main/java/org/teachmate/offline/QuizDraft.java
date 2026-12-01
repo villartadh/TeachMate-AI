@@ -50,18 +50,20 @@ public final class QuizDraft implements TeachingDraft {
 
     public static QuizDraft decode(byte[] bytes) { return fromEnvelope(parseEnvelope(bytes)); }
     static Map<?, ?> parseEnvelope(byte[] bytes) {
+        Map<?, ?> envelope = object(parseJson(bytes), "schemaVersion", "kind", "language", "draft");
+        require(number(envelope.get("schemaVersion")) == 1);
+        String language = checkedText(envelope.get("language"));
+        require("English".equals(language) || "Filipino".equals(language));
+        return envelope;
+    }
+    static Object parseJson(byte[] bytes) {
         require(bytes != null && bytes.length <= MAX_BYTES);
         final String input;
         try {
             input = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
         } catch (CharacterCodingException e) { throw invalid(); }
-        Object raw = new Parser(input).parse();
-        Map<?, ?> envelope = object(raw, "schemaVersion", "kind", "language", "draft");
-        require(number(envelope.get("schemaVersion")) == 1);
-        String language = checkedText(envelope.get("language"));
-        require("English".equals(language) || "Filipino".equals(language));
-        return envelope;
+        return new Parser(input).parse();
     }
     static QuizDraft fromEnvelope(Map<?, ?> envelope) {
         require("assessment".equals(envelope.get("kind")));
@@ -126,16 +128,17 @@ public final class QuizDraft implements TeachingDraft {
         require(value.size() >= min && value.size() <= max);
         return value;
     }
-    private static double number(Object raw) {
+    static double number(Object raw) {
         require(raw instanceof Double);
         double value = (Double) raw;
         require(!Double.isNaN(value) && !Double.isInfinite(value));
         return value;
     }
-    static String checkedText(Object raw) {
+    static String checkedText(Object raw) { return checkedText(raw, MAX_TEXT); }
+    static String checkedText(Object raw, int maximum) {
         require(raw instanceof String);
         String value = (String) raw;
-        require(value.length() <= MAX_TEXT);
+        require(value.length() <= maximum);
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (Character.isHighSurrogate(c)) require(++i < value.length() && Character.isLowSurrogate(value.charAt(i)));
@@ -186,7 +189,7 @@ public final class QuizDraft implements TeachingDraft {
                 Map<String, Object> map = new LinkedHashMap<>();
                 if (!take('}')) {
                     do {
-                        require(map.size() < 4);
+                        require(map.size() < 12);
                         space();
                         String key = string();
                         require(!map.containsKey(key) && take(':'));
@@ -222,7 +225,7 @@ public final class QuizDraft implements TeachingDraft {
             StringBuilder out = new StringBuilder();
             while (pos < input.length()) {
                 char c = input.charAt(pos++);
-                if (c == '"') return checkedText(out.toString());
+                if (c == '"') return checkedText(out.toString(), LessonDraft.SECTION_MAX);
                 require(c >= 32);
                 if (c == '\\') {
                     require(pos < input.length());
@@ -249,7 +252,7 @@ public final class QuizDraft implements TeachingDraft {
                     }
                 }
                 out.append(c);
-                require(out.length() <= MAX_TEXT);
+                require(out.length() <= LessonDraft.SECTION_MAX);
             }
             throw invalid();
         }
