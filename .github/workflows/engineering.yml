@@ -1,0 +1,198 @@
+name: TeachMate AI engineering gate
+on:
+  push:
+    branches: [dev/dependency-recovery, develop]
+    # Handoff-only work now has its own exact-source evidence gate.
+    paths-ignore:
+      - 'docs/**'
+      - 'scripts/build_handoff_documents.py'
+      - 'scripts/package_handoff.py'
+      - 'scripts/verify_candidate_ci.py'
+      - 'tests/handoff_package_test.py'
+      - 'tests/handoff_evidence_test.py'
+      - '.github/workflows/release-handoff.yml'
+  pull_request:
+    branches: [dev/dependency-recovery, develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: teachmate-engineering-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  engineering:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      OPENAI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked dependency install
+        id: install
+        run: |
+          sha256sum package-lock.json > /tmp/teachmate-lock.sha256
+          npm ci --no-audit --no-fund
+          sha256sum --check /tmp/teachmate-lock.sha256
+      - name: Production dependency vulnerability audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --omit=dev --audit-level=high
+      - name: Node application and LDC regressions
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node --test tests/*.test.cjs ldc/*.test.cjs
+      - name: Real Redis distributed admission
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          TEACHMATE_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: node --test tests/network-redis.integration.cjs
+      - name: Legacy support ZIP tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python3 -m unittest discover -s tests -p 'support_zip_test.py'
+      - name: Independent DOCX package validation
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python3 -m unittest discover -s tests -p 'docx_package_test.py'
+      - name: Portable archive contracts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python3 -m unittest discover -s tests -p 'package_release_test.py'
+      - name: Type checking
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx --no-install tsc --noEmit
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: Production build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+      - name: Create and verify portable Linux ZIP
+        id: package
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          archive="$RUNNER_TEMP/teachmate-artifact/TeachMate-AI-linux-x64.zip"
+          python3 scripts/package_release.py create --output "$archive"
+          python3 scripts/package_release.py extract "$archive" "$RUNNER_TEMP/TeachMate portable package"
+      - name: Production HTTP acceptance (relocated package)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: python3 tests/package_smoke.py "$RUNNER_TEMP/TeachMate portable package"
+      - name: Authenticated network boundary (relocated package, mock credentials only)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        env:
+          TEACHMATE_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: node tests/network-package.cjs "$RUNNER_TEMP/TeachMate portable package"
+      - name: Browser acceptance (relocated package)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/teachmate-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/teachmate-browser/node_modules/.bin/playwright" install --with-deps chromium
+          node "$RUNNER_TEMP/TeachMate portable package/start.cjs" > /tmp/teachmate-browser-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/browser_acceptance.cjs
+      - name: Package relocation and browser-data recovery rehearsal
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: |
+          python3 scripts/package_release.py extract "$RUNNER_TEMP/teachmate-artifact/TeachMate-AI-linux-x64.zip" "$RUNNER_TEMP/TeachMate fallback rehearsal"
+          NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/package-recovery.cjs "$RUNNER_TEMP/TeachMate portable package" "$RUNNER_TEMP/TeachMate fallback rehearsal"
+      - name: Actual alpha.11 to current-version compatibility and rollback
+        if: success()
+        run: |
+          # Rebuild the already verified old source instead of depending on an
+          # expiring Actions artifact. Do not change the pinned commit or its files.
+          old_sha=4877a060982cca3d46ba0193c757ee91d57dacf1
+          old_tree=f51232c653c9dbbccf26afde2784e83a51668a76
+          old_source="$RUNNER_TEMP/teachmate-previous-source"
+          old_zip="$RUNNER_TEMP/teachmate-previous-artifact/TeachMate-AI-linux-x64.zip"
+          old_package="$RUNNER_TEMP/TeachMate alpha.11 previous package"
+          git worktree add --detach "$old_source" "$old_sha"
+          test "$(git -C "$old_source" rev-parse HEAD)" = "$old_sha"
+          test "$(git -C "$old_source" rev-parse 'HEAD^{tree}')" = "$old_tree"
+          test "$(cat "$old_source/VERSION")" = '0.1.0-alpha.11'
+          (
+            cd "$old_source"
+            sha256sum package-lock.json > "$RUNNER_TEMP/teachmate-previous-lock.sha256"
+            npm ci --no-audit --no-fund
+            sha256sum --check "$RUNNER_TEMP/teachmate-previous-lock.sha256"
+            npm run build
+            GITHUB_SHA="$old_sha" python3 scripts/package_release.py create --output "$old_zip"
+          )
+          python3 scripts/package_release.py extract "$old_zip" "$old_package"
+          NODE_PATH="$RUNNER_TEMP/teachmate-browser/node_modules" node tests/package-recovery.cjs \
+            "$old_package" "$RUNNER_TEMP/TeachMate portable package" --cross-version \
+            "$old_sha" 0.1.0-alpha.11 "$GITHUB_SHA" "$(cat VERSION)"
+          node "$old_package/start.cjs" --verify
+          node "$RUNNER_TEMP/TeachMate portable package/start.cjs" --verify
+      - name: Preserve verified Linux candidate
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-linux-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/teachmate-artifact/
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-package:
+    needs: engineering
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      OPENAI_API_KEY: ''
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked Windows dependency installation
+        run: |
+          $expected = (Get-FileHash package-lock.json -Algorithm SHA256).Hash
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash package-lock.json -Algorithm SHA256).Hash -ne $expected) { throw "Dependency lock changed" }
+      - name: Windows packaging contracts
+        run: |
+          python -m unittest discover -s tests -p 'package_release_test.py'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test tests/package-launch.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows production build
+        run: npm run build
+      - name: Create and verify portable Windows ZIP
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "teachmate-artifact/TeachMate-AI-windows-x64.zip"
+          python scripts/package_release.py create --output $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/package_release.py extract $archive (Join-Path $env:RUNNER_TEMP "TeachMate portable package")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows relocated package acceptance
+        run: python tests/package_smoke.py (Join-Path $env:RUNNER_TEMP "TeachMate portable package")
+      - name: Preserve verified Windows candidate
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-AI-windows-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/teachmate-artifact/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "TeachMate AI",
+  "short_name": "TeachMate",
+  "description": "Local-first teacher workspace for lessons and classroom materials.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/icons/teachmate-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/teachmate-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

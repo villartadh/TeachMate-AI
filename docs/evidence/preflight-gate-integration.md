@@ -1,0 +1,2 @@
+# Preflight integration
+Extracted alpha.11 plus recovered preflight sources; Node 22.16.0 and global TypeScript via NODE_PATH. 35/35 tests passed. Targeted session 5a50fb42-f470-4921-8c4c-55f8fe4765d2 API/LDC/ZIP PASS. Full session 6976703a-5250-4ebf-a522-555c9a948726 API/LDC/ZIP PASS; typecheck/lint/build BLOCKED. Initial separate step broke evidence contracts; corrected by grouping tests in existing LDC step. No live DNS requirement. No promotion. Tested adapter blob a40933d25d1b122b95596b1f60fe208c3dc7d6b5.

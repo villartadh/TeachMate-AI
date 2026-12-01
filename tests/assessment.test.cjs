@@ -1,0 +1,14 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const ts=require('typescript');
+const exportsObj={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/assessment.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exportsObj});
+const {parseAssessment,assessmentText}=exportsObj;
+const fixture=()=>({title:'Pangngalan',items:[{question:'Alin ang pangngalan?',choices:['Bata','Mabilis','Tumakbo','Maganda'],answer:0}]});
+test('assessment accepts valid four-choice item and preserves Filipino text',()=>{assert.equal(parseAssessment(fixture(),1).items[0].choices[0],'Bata')});
+test('assessment rejects wrong count and invalid answer index',()=>{assert.equal(parseAssessment(fixture(),2),null);const f=fixture();f.items[0].answer=4;assert.equal(parseAssessment(f,1),null)});
+test('assessment rejects duplicate choices and questions',()=>{const f=fixture();f.items[0].choices[1]=' bata ';assert.equal(parseAssessment(f,1),null);const g=fixture();g.items.push({...g.items[0]});assert.equal(parseAssessment(g,2),null)});
+test('student copy excludes answer key by default',()=>{assert.ok(!assessmentText(fixture()).includes('Answer Key'));assert.ok(assessmentText(fixture(),true).endsWith('1. A'))});
+test('assessment rejects blank or malformed content',()=>{const f=fixture();f.items[0].question=' ';assert.equal(parseAssessment(f,1),null);assert.equal(parseAssessment(null,1),null);assert.equal(parseAssessment(fixture(),51),null)});

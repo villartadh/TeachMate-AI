@@ -1,0 +1,2 @@
+# Static diagnostic monitor verification
+Node 22.16.0, extracted alpha.11 plus exact Git blobs monitor-html.cjs 3b2134d478a8d7f2c9d36ab1386ab8886fe9484f and monitor-html.test.cjs be4ef3f64b24f6e1bfc3bd7e2cb5e138e2d29198. 33/33 Node tests passed (8 API,24 LDC,1 monitor), global TypeScript via NODE_PATH. Export of session 3f833085-d260-40e8-aa77-4e1f2c180e1a succeeded; overwrite rejected with exit 1. Added monitor test to existing LDC step; combined gate execution including preflight remains pending. No browser acceptance, clean install or promotion.

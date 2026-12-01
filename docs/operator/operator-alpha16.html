@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>TeachMate AI | Offline operator checklist</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172033;font:16px/1.55 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:24px 16px 48px}h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.2}h2{font-size:1.2rem}p{margin:8px 0 16px}.panel{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px;margin:16px 0}.muted{color:#475569}code{overflow-wrap:anywhere;font-size:.85rem}label{display:block;font-weight:600;margin:0 0 4px}select,button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #64748b;padding:8px 12px}select{width:100%;background:white;color:#172033}button{cursor:pointer;background:#fff;color:#172033;font-weight:600}button.primary{background:#1d4ed8;border-color:#1d4ed8;color:white}button:disabled{opacity:.65;cursor:not-allowed}:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}.check{border-top:1px solid #cbd5e1;padding:16px 0}.actions{display:flex;flex-wrap:wrap;gap:12px}.notice{border-left:4px solid #1d4ed8;padding-left:12px}#summary{font-weight:600}noscript{display:block;padding:12px;background:#fff;color:#7f1d1d}
+</style>
+</head>
+<body>
+<main>
+<p class="muted">TeachMate AI · Local Development Companion</p>
+<h1>Offline operator checklist</h1>
+<p class="notice">Use synthetic records only. This is an observation worksheet, not an acceptance decision. Do not enter names, credentials or actual learner information.</p>
+<section class="panel" aria-labelledby="candidate-heading">
+<h2 id="candidate-heading">Pinned runtime candidate</h2>
+<p>Version <strong>0.1.0-alpha.16</strong></p>
+<p>Commit <code>96585322f8cf6f3b9b77ebd7e4bbb57a51ed20c8</code></p>
+<p class="muted">Confirm that your trusted package matches this identity before testing. This page does not verify the package.</p>
+</section>
+<noscript>JavaScript is required to prepare the local observation file. No network is needed.</noscript>
+<section class="panel" aria-labelledby="checks-heading">
+<h2 id="checks-heading">Record observations</h2>
+<p>Leave any unperformed check as Not run. The page does not retain selections after closing or reloading.</p>
+<div id="checks"></div>
+<p id="summary" role="status" aria-live="polite"></p>
+<div class="actions"><button type="button" class="primary" id="download" disabled>Download observations JSON</button><button type="button" id="reset" disabled>Reset selections</button></div>
+<p class="muted">Keep the downloaded JSON private. Use the source-checkout LDC recorder to validate it and generate a checksummed report. The file is not proof of performed tests.</p>
+</section>
+<p><strong>Manual acceptance: not established. Release readiness: not established.</strong></p>
+</main>
+<script>
+'use strict';
+const checks=[
+ ['package-integrity','Package integrity','Verify the independently obtained ZIP checksum and run offline package verification.'],
+ ['windows-launch','Windows launch and shutdown','On physical Windows, start and stop the trusted package and reopen the local URL.'],
+ ['display-readability','Display readability','Check teacher-facing controls at the actual display scale.'],
+ ['manual-lesson','Manual lesson planning','Create and edit synthetic ILAW and DLL lessons without an AI key.'],
+ ['manual-toolkit','Manual teaching tools','Create synthetic quiz, worksheet, reviewer and rubric; review answer separation.'],
+ ['library-recovery','Lesson library recovery','Use an isolated browser profile to save, export and restore synthetic lessons.'],
+ ['native-word','Native Microsoft Word','Open synthetic exported documents in native Microsoft Word; inspect layout and page breaks.'],
+ ['teacher-review','Teacher and curriculum review','Review synthetic examples against applicable curriculum and classroom needs.']
+];
+const statuses=[['NOT_RUN','Not run'],['OBSERVED_OK','Observed OK'],['ISSUE_OBSERVED','Issue observed'],['BLOCKED','Blocked']];
+const version='0.1.0-alpha.16',sourceCommit='96585322f8cf6f3b9b77ebd7e4bbb57a51ed20c8';
+const parent=document.getElementById('checks');
+const controls=checks.map(([id,title,instruction])=>{
+ const row=document.createElement('div');row.className='check';
+ const label=document.createElement('label');label.htmlFor=id;label.textContent=title;
+ const detail=document.createElement('p');detail.id=id+'-help';detail.className='muted';detail.textContent=instruction;
+ const select=document.createElement('select');select.id=id;select.setAttribute('aria-describedby',detail.id);
+ for(const [value,name] of statuses){const option=document.createElement('option');option.value=value;option.textContent=name;select.append(option);}
+ row.append(label,detail,select);parent.append(row);select.addEventListener('change',update);return select;
+});
+function update(){
+ const counts=statuses.map(([id,label])=>label+': '+controls.filter(c=>c.value===id).length);
+ document.getElementById('summary').textContent=counts.join(' · ');
+}
+function observations(){return {schemaVersion:1,version,sourceCommit,dataScope:'SYNTHETIC_ONLY',observations:checks.map(([id],i)=>({id,status:controls[i].value}))};}
+const download=document.getElementById('download'),reset=document.getElementById('reset');
+download.addEventListener('click',()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(observations(),null,2)+'\n'],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='teachmate-alpha16-observations.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+reset.addEventListener('click',()=>{controls.forEach(c=>{c.value='NOT_RUN';});update();controls[0].focus();});
+update();download.disabled=false;reset.disabled=false;
+</script>
+</body>
+</html>

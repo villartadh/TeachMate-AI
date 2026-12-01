@@ -1,0 +1,3 @@
+# SDK-only Android build attempt
+
+Run 46552897644 on 3afe2311f82e9a478975ee959d3c961802a5ce2a, job 142320559664: Java 34 contracts and desktop fixtures PASS; early SDK-only javac compilation reached actual source and failed because the Android bootclasspath LambdaMetafactory stub lacks the standard Java bootstrap method required by javac. No APK produced and emulator skipped. Use JDK 17 --release 8 stubs for Java 8 standard APIs, Android SDK 35 on the compile classpath, then pinned D8 against Android SDK platform library. Core Java APIs in app are within min API 26; Android code references API 30 WindowInsets with version guards. Gradle lint separate/not run. No weakening of permission, signature or emulator gates. Exact corrected CI pending.

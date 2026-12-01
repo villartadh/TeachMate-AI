@@ -1,0 +1,6 @@
+# Alpha.20 handoff verification
+
+Alpha.20 standalone handoff run 46532080352 / job 142248338240 SUCCESS, 10/10 steps, 10 handoff/provenance tests, generated manual 3 pages and report 2 pages, exact runtime provenance PASS. Independently downloaded source artifact 15432636808 and handoff artifact 15432407313; outer/inner SHA-256, CRC, manifest exact inventory and file hashes PASS (276 source files, 19 excluded historical support ZIPs, 8 handoff files); source blob IDs/modes verified against the manifest; remote tree counts also match. Source inner SHA-256 40fc6a8baad9508d2b5dc76888e791fa01ac6aa2f75fa42a38552bf02113f7f6; handoff inner 78d7237cbc13287eb937f796e32e263df33eadd4c16efd356fb521d016dc24a6. Outer hashes 2d7f9c3753c2b1ae822fe7afc63ff5b821d0d4c3f524a6af546d38e40e45dc36 and 3b5552b23d27a32f684e10b468d465e2fb0f8654e0f58638ea3533b3fb3eaa4d respectively. Both archives expire 2026-12-14. Promote only the handoff selector, not runtime/main; remove pending selector; skip redundant CI on this documentation-only reconciliation. Next implement privacy-preserving draft recovery. No physical/native Word/classroom acceptance claimed.
+
+- [Source artifact](https://github.com/villartadh/TeachMate-AI/actions/runs/46532080352/artifacts/15432636808)
+- [Handoff artifact](https://github.com/villartadh/TeachMate-AI/actions/runs/46532080352/artifacts/15432407313)

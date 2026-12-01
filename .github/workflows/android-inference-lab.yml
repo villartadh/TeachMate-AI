@@ -1,0 +1,126 @@
+name: Android native inference lab (no weights)
+on:
+  push:
+    branches: [dev/android-offline]
+    paths:
+      - 'labs/android-inference/**'
+      - '.github/workflows/android-inference-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-inference-lab-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Host exact-candidate refusals and SHA-256 vectors (no engine or model)
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror labs/android-inference/contract_test.cpp -o "$RUNNER_TEMP/contract"
+          "$RUNNER_TEMP/contract"
+  cross-build:
+    needs: contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: ba16f3f8c9ba560657c211d507039c3856d38d05
+          path: upstream-llama
+          persist-credentials: false
+      - name: Verify exact preinstalled stable Android compiler and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake"
+          test -x "$ANDROID_HOME/cmake/3.31.5/bin/cmake"
+          test -x "$ANDROID_HOME/cmake/3.31.5/bin/ninja"
+      - name: Cross-compile CPU-only executable (not linked to APK)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash labs/android-inference/build.sh upstream-llama "${{ matrix.abi }}" "$RUNNER_TEMP/lab"
+          printf 'teachmate_source=%s\n' "$GITHUB_SHA" >> "$RUNNER_TEMP/lab/provenance.txt"
+          (cd "$RUNNER_TEMP/lab" && sha256sum -c SHA256SUMS)
+      - name: Preserve separate experimental build and notices
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-inference-lab-${{ matrix.abi }}-${{ github.sha }}
+          path: ${{ runner.temp }}/lab
+          if-no-files-found: error
+          retention-days: 7
+  emulator:
+    needs: cross-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TeachMate-inference-lab-x86_64-${{ github.sha }}
+          path: candidate
+      - name: Verify binary provenance before execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum -c SHA256SUMS && grep -Fx "teachmate_source=$GITHUB_SHA" provenance.txt)
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Start API35 x86_64 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/lab-avd"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/lab-android-user"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          unset ANDROID_SDK_HOME
+          "$sdk/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$sdk/avdmanager" create avd --force --name teachmate_lab --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/teachmate_lab.avd"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd teachmate_lab -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
+      - name: Offline backend initialization and refusal (no model loaded)
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell mkdir -p /data/local/tmp/tm-lab
+          adb push candidate/teachmate-inference-lab /data/local/tmp/tm-lab/lab
+          adb shell chmod 700 /data/local/tmp/tm-lab/lab
+          mkdir evidence
+          adb shell /data/local/tmp/tm-lab/lab --identity | tee evidence/identity.txt
+          grep -Fx 'model_loaded=false' evidence/identity.txt
+          grep -Fx 'engine=ba16f3f8c9ba560657c211d507039c3856d38d05' evidence/identity.txt
+          adb shell /data/local/tmp/tm-lab/lab --backend-check | tee evidence/backend.txt
+          grep -Fx 'PASS cpu_backend=true gpu_offload=false rpc=false model_loaded=false' evidence/backend.txt
+          if adb shell /data/local/tmp/tm-lab/lab --synthetic-case english /data/local/tmp/tm-lab/nonexistent > evidence/refusal.txt 2>&1; then exit 1; fi
+          grep -F 'REFUSED: Cannot open candidate regular file' evidence/refusal.txt
+          if adb shell /data/local/tmp/tm-lab/lab --synthetic-case arbitrary /data/local/tmp/tm-lab/nonexistent > evidence/input-refusal.txt 2>&1; then exit 1; fi
+          grep -F 'REFUSED: Unknown synthetic case' evidence/input-refusal.txt
+          cp candidate/provenance.txt evidence/
+          cp candidate/SHA256SUMS evidence/
+          echo 'PASS native process startup, CPU backend and closed input boundaries; no inference' | tee evidence/result.txt
+          adb shell rm -rf /data/local/tmp/tm-lab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-inference-lab-emulator-${{ github.sha }}
+          path: evidence
+          if-no-files-found: error
+          retention-days: 7

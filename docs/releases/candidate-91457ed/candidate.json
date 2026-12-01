@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "project": "TeachMate AI",
+  "version": "0.1.0-alpha.14",
+  "sourceCommit": "91457ed76360d99aa33bb8f8bb2eeae6376fada9",
+  "sourceTree": "1cac0c1d9184a79cb83e87b328b3411eb3857712",
+  "protectedMain": "8d07ba3703d4ef7dcb942f57d36e2cb189dec51d",
+  "repository": "villartadh/TeachMate-AI",
+  "verificationDate": "2026-11-30",
+  "runId": 46431555566,
+  "status": "ENGINEERING_PASS_NOT_PROMOTED",
+  "linux": {
+    "jobId": 141892386227,
+    "artifactId": 15383119905,
+    "verifiedFiles": 1457,
+    "artifactSha256": "058f823fd0b1aad8e35866e9672222623e32624fc2721d23535e294f5d684c4c"
+  },
+  "windows": {
+    "jobId": 141893914190,
+    "artifactId": 15385850351,
+    "verifiedFiles": 1687,
+    "artifactSha256": "3cc5e2adfc88f967e609a156d1e9ed495447278be5b21c6a150203e8214793b3"
+  },
+  "nodeRegressions": 124,
+  "pythonRegressions": 24,
+  "redisIntegration": 4,
+  "reportedProductionVulnerabilities": 0,
+  "manualGates": [
+    "Physical Windows operator acceptance",
+    "Native Microsoft Word opening and layout",
+    "Classroom curriculum and scoring suitability",
+    "Live authorized AI provider and spending acceptance",
+    "Public deployment and operational security"
+  ],
+  "pythonRuntimeContracts": 14,
+  "pythonHandoffContracts": 10,
+  "crossVersion": {
+    "status": "PASS",
+    "previousVersion": "0.1.0-alpha.11",
+    "previousCommit": "4877a060982cca3d46ba0193c757ee91d57dacf1",
+    "previousTree": "f51232c653c9dbbccf26afde2784e83a51668a76",
+    "previousVerifiedFiles": 1425,
+    "storageSchema": 1,
+    "backupSchema": 1,
+    "evidenceStep": "Actual alpha.11 to current-version compatibility and rollback"
+  },
+  "rubricCreator": true,
+  "evidencePath": "docs/evidence/alpha14-hosted-2026-11-30.md",
+  "blankToolkit": true
+}

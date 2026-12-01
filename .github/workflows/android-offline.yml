@@ -1,0 +1,334 @@
+name: Android offline engineering
+on:
+  push:
+    branches: [dev/android-offline]
+    paths:
+      - 'android/**'
+      - 'lib/draft-file.ts'
+      - 'lib/assessment.ts'
+      - 'lib/assessment-generation.ts'
+      - 'lib/worksheet.ts'
+      - 'lib/reviewer.ts'
+      - 'lib/rubric.ts'
+      - 'lib/blank-lesson.ts'
+      - 'lib/lesson-plan.ts'
+      - 'lib/lesson-library.ts'
+      - 'types/lesson-plan.ts'
+      - '.github/workflows/android-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-offline-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native schema and desktop interoperability
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/teachmate-android-classes"
+          mkdir -p "$classes"
+          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/{TeachingDraft,QuizDraft,QuizReview,WorksheetDraft,WorksheetReview,ReviewerDraft,ReviewerReview,RubricDraft,RubricReview,ReviewGate,DraftLibrary,LibraryStore,DocxExport,LessonDraft,LessonInterchange,PdfPlan,PdfPaper,OfflineTemplates,DraftProposal,SourceDrafts,DeviceReadiness}.java android/tests/{QuizDraftContract,QuizReviewContract,DraftLibraryContract,WorksheetContract,ToolkitContract,DocxContract,LessonContract,PdfPlanContract,OfflineTemplateContract,SourceDraftContract,DeviceReadinessContract}.java
+          java -cp "$classes" org.teachmate.offline.QuizDraftContract
+          java -cp "$classes" org.teachmate.offline.QuizReviewContract
+          java -cp "$classes" org.teachmate.offline.DraftLibraryContract
+          java -cp "$classes" org.teachmate.offline.WorksheetContract
+          java -cp "$classes" org.teachmate.offline.ToolkitContract
+          java -cp "$classes" org.teachmate.offline.DocxContract "$RUNNER_TEMP/teachmate-word-fixtures"
+          java -cp "$classes" org.teachmate.offline.LessonContract "$RUNNER_TEMP/teachmate-lesson-word-fixtures"
+          java -cp "$classes" org.teachmate.offline.PdfPlanContract
+          java -cp "$classes" org.teachmate.offline.OfflineTemplateContract "$RUNNER_TEMP/teachmate-template-fixtures"
+          java -cp "$classes" org.teachmate.offline.DeviceReadinessContract "$RUNNER_TEMP/teachmate-device-fixtures"
+          java -cp "$classes" org.teachmate.offline.SourceDraftContract "$RUNNER_TEMP/teachmate-source-fixtures"
+          node --experimental-strip-types android/tests/desktop-source-interop.mjs "$classes" "$RUNNER_TEMP/teachmate-source-fixtures"
+          node --experimental-strip-types android/tests/desktop-template-interop.mjs "$classes" "$RUNNER_TEMP/teachmate-template-fixtures"
+          node --experimental-strip-types android/tests/desktop-lesson-interop.mjs "$classes"
+          node --experimental-strip-types android/tests/desktop-interop.mjs "$classes"
+          node --experimental-strip-types android/tests/desktop-review-interop.mjs "$classes"
+          node --experimental-strip-types android/tests/desktop-worksheet-interop.mjs "$classes"
+          node --experimental-strip-types android/tests/desktop-toolkit-interop.mjs "$classes"
+      - name: Compile both debug APKs with pinned Android SDK tools
+        shell: bash
+        run: bash android/build-debug-apks.sh "$RUNNER_TEMP/teachmate-built-apks"
+      - name: Verify debug APK and offline permission boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          apk="$RUNNER_TEMP/teachmate-built-apks/app-debug.apk"
+          "$bt/apksigner" verify --verbose --print-certs "$apk"
+          "$bt/aapt" dump permissions "$apk" | tee "$RUNNER_TEMP/teachmate-apk-permissions.txt"
+          if grep -E 'uses-permission|uses-implied-permission' "$RUNNER_TEMP/teachmate-apk-permissions.txt"; then
+            echo "Unexpected APK permission"; exit 1
+          fi
+          "$bt/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/teachmate-apk-badging.txt"
+          version="$(cat android/VERSION)"
+          code="$(cat android/VERSION_CODE)"
+          grep -F "package: name='org.teachmate.offline' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/teachmate-apk-badging.txt"
+          mkdir -p "$RUNNER_TEMP/android-candidate"
+          cp "$apk" "$RUNNER_TEMP/android-candidate/TeachMate-AI-Offline-debug.apk"
+          cp "$RUNNER_TEMP"/teachmate-apk-{permissions,badging}.txt "$RUNNER_TEMP/android-candidate/"
+          cd "$RUNNER_TEMP/android-candidate"
+          sha256sum TeachMate-AI-Offline-debug.apk > SHA256SUMS
+          printf 'source_commit=%s\nandroid_version=%s\nbuild=SDK-only debug; not release signed\n' "$GITHUB_SHA" "$version" > provenance.txt
+      - name: Preserve exact-source Android debug candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-Android-debug-${{ github.sha }}
+          path: ${{ runner.temp }}/android-candidate
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve instrumentation APK separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-Android-instrumentation-${{ github.sha }}
+          path: ${{ runner.temp }}/teachmate-built-apks/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 7
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TeachMate-Android-debug-${{ github.sha }}
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: TeachMate-Android-instrumentation-${{ github.sha }}
+          path: instrumentation
+      - name: Validate package digest and enable KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum -c SHA256SUMS && grep -Fx "source_commit=$GITHUB_SHA" provenance.txt)
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Install independent PDF inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v pdfinfo >/dev/null || ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq poppler-utils
+          fi
+          pdfinfo -v
+          pdftotext -v
+      - name: Start API 35 x86_64 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then "$sdk/sdkmanager" "platform-tools"; fi
+          if [[ ! -x "$ANDROID_HOME/emulator/emulator" ]]; then "$sdk/sdkmanager" "emulator"; fi
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/teachmate-avd"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/teachmate-android-user"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          unset ANDROID_SDK_HOME
+          "$sdk/sdkmanager" "system-images;android-35;google_apis;x86_64"
+          printf 'no\n' | "$sdk/avdmanager" create avd --force --name teachmate_offline --package "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/teachmate_offline.avd"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx teachmate_offline
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd teachmate_offline -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 120 adb wait-for-device
+          timeout 360 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 5; done'
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          # Boot completion alone does not mean the initial Home process has settled.
+          sleep 15
+      - name: Install debug APK and exercise real native activity offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb install candidate/TeachMate-AI-Offline-debug.apk
+          adb install instrumentation/app-debug-androidTest.apk
+          python3 - "$RUNNER_TEMP/synthetic-model-header.gguf" <<'PY'
+          import struct,sys,hashlib
+          from pathlib import Path
+          raw=struct.pack('<4sIQQ',b'GGUF',3,4,2)+b'SYNTHETIC HEADER ONLY - NOT MODEL WEIGHTS\n'
+          assert hashlib.sha256(raw).hexdigest()=='c400cca8e38f51da4db6179d82150b54b7a531ca9f67f21b8527a1b7ca35dee1'
+          Path(sys.argv[1]).write_bytes(raw)
+          PY
+          adb shell mkdir -p /sdcard/Download
+          adb push "$RUNNER_TEMP/synthetic-model-header.gguf" /sdcard/Download/synthetic-model-header.gguf
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/synthetic-model-header.gguf
+          adb shell am start -W -n org.teachmate.offline/.MainActivity
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          timeout 900 adb shell am instrument -w -r org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "TEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF" "$RUNNER_TEMP/android-smoke.txt"
+          if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-smoke.txt"; then exit 1; fi
+          grep -F "seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels" "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "device profile and actual bounded CPU baseline, local GGUF header/digest match/mismatch/refusal, real explicit diagnostic report save and draft review retained" "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "teacher source extraction for five tools, five actual private source saves, source answer isolation and review" "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock" "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore" "$RUNNER_TEMP/android-smoke.txt"
+      - name: Verify on-device library across an actual process restart
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb shell am force-stop org.teachmate.offline
+          adb shell am start -W -n org.teachmate.offline/.MainActivity
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          timeout 360 adb shell am instrument -w -r -e phase verify-restart org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-restart.txt"
+          grep -F TEACHMATE_ANDROID_RESTART_PASS "$RUNNER_TEMP/android-restart.txt"
+          if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-restart.txt"; then exit 1; fi
+      - name: Independently verify actual local Downloads files
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/teachmate-picker-files"
+          mkdir -p "$target"
+          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt teachmate-private-library.tmlib teachmate-worksheet-draft.json teachmate-student-worksheet.txt teachmate-teacher-worksheet.txt teachmate-private-library-v2.tmlib teachmate-reviewer-draft.json teachmate-reviewer.txt teachmate-rubric-draft.json teachmate-rubric.txt teachmate-private-library-v3.tmlib teachmate-student-quiz.docx teachmate-teacher-quiz.docx teachmate-student-worksheet.docx teachmate-teacher-worksheet.docx teachmate-reviewer.docx teachmate-rubric.docx teachmate-lesson-draft.json teachmate-lesson.txt teachmate-lesson.docx teachmate-desktop-lesson.json teachmate-private-library-v4.tmlib teachmate-student-quiz.pdf teachmate-teacher-quiz.pdf teachmate-student-worksheet.pdf teachmate-teacher-worksheet.pdf teachmate-reviewer.pdf teachmate-rubric.pdf teachmate-lesson.pdf teachmate-student-quiz-a4-landscape.pdf teachmate-teacher-quiz-legal-portrait.pdf template-quiz.json template-worksheet.json template-reviewer.json template-rubric.json template-lesson.json source-quiz.json source-worksheet.json source-reviewer.json source-rubric.json source-lesson.json source-student-quiz.txt source-teacher-quiz.txt teachmate-device-evidence.json teachmate-device-mismatch.json; do
+            adb pull "/sdcard/Download/$name" "$target/$name"
+          done
+          adb exec-out run-as org.teachmate.offline cat no_backup/teachmate-library-v1.tmlib > "$target/private-library-after-restart.tmlib"
+          python3 - "$target" <<'PY'
+          from pathlib import Path
+          import sys, json, hashlib, struct
+          root=Path(sys.argv[1])
+          draft=json.loads((root/"teachmate-quiz-draft.json").read_text(encoding="utf-8"))
+          assert draft == {
+              "schemaVersion":1,"kind":"assessment","language":"English",
+              "draft":{"title":"Synthetic test quiz","items":[
+                  {"question":"First synthetic question","choices":["Option A","Option B","Option C","Option D"],"answer":1},
+                  {"question":"Second synthetic question","choices":["Option A","Option B","Option C","Option D"],"answer":3}]}}
+          lines=["Synthetic test quiz","Name: ____________________    Score: ______","","Choose the correct answer.",""]
+          for i,q in enumerate(draft["draft"]["items"],1):
+              lines.extend([f"{i}. {q['question']}",*[f"   {letter}. {choice}" for letter,choice in zip("ABCD",q["choices"])],""])
+          student="\n".join(lines).encode()
+          teacher=student+b"\nAnswer Key\n1. B\n2. D"
+          assert (root/"teachmate-student-quiz.txt").read_bytes()==student
+          assert (root/"teachmate-teacher-quiz.txt").read_bytes()==teacher
+          assert b"Answer Key" not in student
+          print("PASS actual local document-provider files: exact quiz JSON, student text and isolated teacher answer key")
+          def parse_library(backup,expected_version,expected_count):
+              magic=b"TEACHMATE-LIBRARY"
+              assert backup.startswith(magic) and hashlib.sha256(backup[:-32]).digest()==backup[-32:]
+              version,count=struct.unpack_from(">II",backup,len(magic))
+              assert (version,count)==(expected_version,expected_count)
+              pos=len(magic)+8
+              records=[]
+              for _ in range(count):
+                  length,=struct.unpack_from(">I",backup,pos)
+                  pos+=4
+                  records.append(json.loads(backup[pos:pos+length]))
+                  pos+=length
+              assert pos==len(backup)-32
+              return records
+          incomplete=json.loads(json.dumps(draft))
+          incomplete["draft"]["title"]="Unfinished synthetic draft"
+          incomplete["draft"]["items"][1]["question"]=""
+          incomplete["draft"]["items"][1]["answer"]=-1
+          v1=(root/"teachmate-private-library.tmlib").read_bytes()
+          assert parse_library(v1,1,2)==[incomplete,draft]
+          assert hashlib.sha256(v1).hexdigest()=="a839bc2c9631934444601d3ad0c4cee43f758da2ae60a36a2bed74279dcbc180"
+          worksheet=json.loads((root/"teachmate-worksheet-draft.json").read_text(encoding="utf-8"))
+          assert worksheet=={"schemaVersion":1,"kind":"worksheet","language":"Filipino","draft":{
+              "title":"Synthetic worksheet","instructions":"Sagutin ang bawat gawain.","items":[
+              {"activity":"First synthetic activity","answer":"Private synthetic answer one"},
+              {"activity":"Second synthetic activity","answer":"Private synthetic answer two"}]}}
+          lines=["Synthetic worksheet","Pangalan: ____________________    Iskor: ______","Sagutin ang bawat gawain."]
+          for i,item in enumerate(worksheet["draft"]["items"],1):
+              lines.extend(["",f"{i}. {item['activity']}","________________________________________"])
+          student=("\n".join(lines)+"\n").encode()
+          teacher=student+b"\nSusi sa Pagwawasto\n1. Private synthetic answer one\n2. Private synthetic answer two"
+          assert (root/"teachmate-student-worksheet.txt").read_bytes()==student
+          assert (root/"teachmate-teacher-worksheet.txt").read_bytes()==teacher
+          assert b"Private synthetic answer" not in student
+          incomplete_worksheet=json.loads(json.dumps(worksheet))
+          incomplete_worksheet["draft"]["title"]="Unfinished worksheet"
+          incomplete_worksheet["draft"]["items"][1]={"activity":"","answer":""}
+          mixed=(root/"teachmate-private-library-v2.tmlib").read_bytes()
+          assert hashlib.sha256(mixed).hexdigest()=="f21bdbfe23a49b7849f51b9c75547751b704ef445e3127d3822810e38e4083c1"
+          assert parse_library(mixed,2,4)==[incomplete_worksheet,worksheet,incomplete,draft]
+          reviewer=json.loads((root/"teachmate-reviewer-draft.json").read_text(encoding="utf-8"))
+          assert reviewer=={"schemaVersion":1,"kind":"reviewer","language":"English","draft":{
+              "title":"Synthetic reviewer","overview":"Review the concepts.","items":[
+              {"concept":"First concept","explanation":"First explanation"},{"concept":"Second concept","explanation":"Second explanation"}]}}
+          reviewer_text="Synthetic reviewer\nReview the concepts.\n\n1. First concept\nFirst explanation\n\n2. Second concept\nSecond explanation\n"
+          assert (root/"teachmate-reviewer.txt").read_bytes()==reviewer_text.encode()
+          rubric=json.loads((root/"teachmate-rubric-draft.json").read_text(encoding="utf-8"))
+          assert rubric=={"schemaVersion":1,"kind":"rubric","language":"English","draft":{
+              "title":"Synthetic rubric","instructions":"Assess the work.","levels":["Excellent","Proficient","Developing","Beginning"],
+              "criteria":[{"name":"Criterion "+name,"descriptors":[f"{prefix} descriptor {n}" for n in (4,3,2,1)]} for name,prefix in (("one","First"),("two","Second"))]}}
+          lines=["Synthetic rubric","Name: ______________________________    Total score: ____ / 8","Assess the work."]
+          for i,c in enumerate(rubric["draft"]["criteria"],1):
+              lines.extend(["",f"Criterion {i}: {c['name']}"])
+              lines.extend(f"{n} Points | {level} | {desc}" for n,level,desc in zip((4,3,2,1),rubric["draft"]["levels"],c["descriptors"]))
+              lines.append("Score: ____ / 4")
+          lines.extend(["","Total score: ____ / 8"])
+          assert (root/"teachmate-rubric.txt").read_bytes()=="\n".join(lines).encode()
+          v3=(root/"teachmate-private-library-v3.tmlib").read_bytes()
+          assert hashlib.sha256(v3).hexdigest()=="f9c44a7a452ce9747b3e26acb82a5af554a74b4c89a96f366c94911975884cdc"
+          assert parse_library(v3,3,6)==[rubric,reviewer,incomplete_worksheet,worksheet,incomplete,draft]
+          lesson=json.loads((root/"teachmate-lesson-draft.json").read_text(encoding="utf-8"))
+          assert lesson=={"schemaVersion":1,"kind":"lesson","language":"English","draft":{
+              "gradeLevel":"Grade 6","subject":"Science","topic":"Synthetic lesson","format":"DLL",
+              "plan":{"learningCompetency":"Explain the water cycle.",
+              "objectives":["Identify evaporation and condensation.","Describe how water returns to Earth."],
+              "learnerContext":"Learners observe everyday changes in water.","materials":["Water cycle diagram","Paper and pencils"],
+              "preLesson":"Ask learners where puddles go.","learningExperience":"Describe evaporation, condensation and precipitation.",
+              "guidedPractice":"Label a diagram together.","independentPractice":"Draw and label an individual diagram.",
+              "assessment":"Explain the three stages in a short response.","assignment":"Observe and record a water-related change at home.",
+              "remediation":"Use picture cards to revisit each stage.","enrichment":"Compare the water cycle in two local settings."}}}
+          v4=(root/"teachmate-private-library-v4.tmlib").read_bytes()
+          assert v4==(root/"private-library-after-restart.tmlib").read_bytes()
+          assert parse_library(v4,4,7)==[lesson,rubric,reviewer,incomplete_worksheet,worksheet,incomplete,draft]
+          backup=json.loads((root/"teachmate-desktop-lesson.json").read_text(encoding="utf-8"))
+          assert set(backup)=={"schemaVersion","lessons"} and backup["schemaVersion"]==1 and len(backup["lessons"])==1
+          record=backup["lessons"][0]
+          from datetime import datetime
+          import uuid
+          assert uuid.UUID(record["id"]).version==3
+          assert datetime.fromisoformat(record["createdAt"].replace("Z","+00:00"))==datetime.fromisoformat(record["updatedAt"].replace("Z","+00:00"))
+          assert {k:v for k,v in record.items() if k not in {"id","createdAt","updatedAt"}}==lesson["draft"]
+          print("PASS exact v1/v2/v3 compatibility, five-tool exports, lesson desktop transfer and mixed v4 private library after restart; answer isolation")
+          for p in sorted(root.iterdir()): print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          python3 android/tests/verify-docx.py "$target"
+          python3 android/tests/verify-templates.py "$target"
+          python3 android/tests/verify-sources.py "$target"
+          python3 android/tests/verify-device.py "$target"
+          for name in pagination-full.pdf pagination-range.pdf teachmate-lesson-screen.png teachmate-print-screen.png teachmate-preview-student.png teachmate-preview-teacher.png teachmate-tools-screen.png teachmate-landscape-screen.png teachmate-template-input.png teachmate-template-quiz-preview.png teachmate-template-lesson-preview.png teachmate-source-input.png teachmate-source-quiz-preview.png teachmate-source-lesson-preview.png teachmate-device-profile.png teachmate-device-candidate.png paper-stress-letter-portrait.pdf paper-stress-letter-landscape.pdf paper-stress-a4-portrait.pdf paper-stress-a4-landscape.pdf paper-stress-legal-portrait.pdf paper-stress-legal-landscape.pdf; do
+            adb exec-out run-as org.teachmate.offline cat "no_backup/$name" > "$target/$name"
+            test -s "$target/$name"
+          done
+          python3 android/tests/verify-pdf.py "$target"
+      - name: Capture final synthetic emulator screenshot
+        if: always()
+        shell: bash
+        run: |
+          adb exec-out screencap -p > "$RUNNER_TEMP/teachmate-emulator.png" || true
+          adb logcat -d -t 3000 > "$RUNNER_TEMP/android-logcat.txt" || true
+      - name: Preserve emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-Android-emulator-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/android-smoke.txt
+            ${{ runner.temp }}/android-restart.txt
+            ${{ runner.temp }}/android-logcat.txt
+            ${{ runner.temp }}/teachmate-emulator.png
+            ${{ runner.temp }}/teachmate-picker-files/
+          if-no-files-found: ignore
+          retention-days: 14
