@@ -47,3 +47,8 @@ The result line records exact digest, case ID, hash verification time, model loa
 ## Acceptance status
 
 Local host digest/refusal tests and syntax-only check against exact upstream header PASS. Exact source b5170312373b6f8b4364e2e37fe561c598a864ba hosted run 46650808642 SUCCESS: both native ABIs and real offline API35 x86_64 CPU backend initialization; missing candidate and arbitrary fixture refused before model load. All three downloaded artifacts verified independently. See [full checkpoint](../../docs/evidence/android-inference-lab-2026-12-01.md). Real inference, physical performance, model quality, license redistribution clearance, production signing, accessibility and classroom acceptance remain unverified. Even a passing lab does not enable inference in TeachMate. Any future app integration must maintain private proposal preview/apply, strict schema validation and explicit teacher review, preserve the offline manual fallback, and use an independently accepted device profile and resource budget.
+
+
+## Subsequent real-model proof
+
+The isolated explicit hosted trial (source 940047cc7be944828dab513ee3561e36fd5a2a97, run 46659285557) has now verified two actual synthetic source-grounded English/Filipino responses, cancellation/recovery and temporary model cleanup on x86_64 emulator only. Separate guarded physical ARM64 harness contracts pass (12 tests, run 46660381991). See [full evidence](../../docs/evidence/android-real-model-trial-2026-12-01.md) and [physical protocol](../android-inference-trial/README.md). Physical device and teaching acceptance remain NOT RUN. No APK integration or routine download.
