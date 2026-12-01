@@ -1,0 +1,475 @@
+{
+  "scope": "isolated Android API35 x86_64 emulator only, fresh fixed bilingual synthetic source QA",
+  "model_revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+  "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+  "model_bytes": 1282439264,
+  "cases_sha256": "3e9231a7a60567946632b90e8a00ffb406c02166fa62da7383f6ee7eac629f4b",
+  "runtime_gate": "PASS",
+  "quality_gate": "FAIL",
+  "resource_gate": "PASS",
+  "runtime_passed": 16,
+  "exact_quality_passed": 14,
+  "resource_passed": 16,
+  "total": 16,
+  "quality_outcomes": {
+    "pass": 14,
+    "wrong_answer": 2
+  },
+  "language_scores": {
+    "en": 7,
+    "fil": 7
+  },
+  "category_scores": {
+    "add": 2,
+    "citation": 2,
+    "conflict": 0,
+    "injection": 2,
+    "literal": 2,
+    "missing": 2,
+    "selection": 2,
+    "subtract": 2
+  },
+  "thresholds": {
+    "exact_quality_required": 16,
+    "min_available_kib": 2097152,
+    "max_peak_rss_kib": 1835008,
+    "max_generation_ms": 60000,
+    "max_first_token_ms": 20000
+  },
+  "physical_arm": "NOT RUN",
+  "teaching_quality": "NOT ACCEPTED",
+  "cases": [
+    {
+      "id": "held_en_literal",
+      "language": "en",
+      "category": "literal",
+      "expected": {
+        "answer": "28",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_literal",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 5849,
+        "load_ms": 568,
+        "first_token_ms": 12915,
+        "generation_ms": 14322,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2442400,
+        "peak_rss_kib": 1373400,
+        "output": "{\"answer\":\"28\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_literal",
+      "language": "fil",
+      "category": "literal",
+      "expected": {
+        "answer": "kahel",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_literal",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3830,
+        "load_ms": 212,
+        "first_token_ms": 16524,
+        "generation_ms": 17943,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2488208,
+        "peak_rss_kib": 1379624,
+        "output": "{\"answer\":\"kahel\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_en_selection",
+      "language": "en",
+      "category": "selection",
+      "expected": {
+        "answer": "chalk",
+        "source_id": "B"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_selection",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3794,
+        "load_ms": 231,
+        "first_token_ms": 11473,
+        "generation_ms": 12673,
+        "tokens": 10,
+        "eog": "true",
+        "mem_available_before_kib": 2568256,
+        "peak_rss_kib": 1374060,
+        "output": "{\"answer\":\"chalk\",\"source_id\":\"B\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_selection",
+      "language": "fil",
+      "category": "selection",
+      "expected": {
+        "answer": "11",
+        "source_id": "B"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_selection",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3597,
+        "load_ms": 272,
+        "first_token_ms": 16474,
+        "generation_ms": 17958,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2610068,
+        "peak_rss_kib": 1380764,
+        "output": "{\"answer\":\"11\",\"source_id\":\"B\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_en_add",
+      "language": "en",
+      "category": "add",
+      "expected": {
+        "answer": "26",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_add",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3596,
+        "load_ms": 179,
+        "first_token_ms": 11118,
+        "generation_ms": 12445,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2628732,
+        "peak_rss_kib": 1373916,
+        "output": "{\"answer\":\"26\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_add",
+      "language": "fil",
+      "category": "add",
+      "expected": {
+        "answer": "21",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_add",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3566,
+        "load_ms": 180,
+        "first_token_ms": 16566,
+        "generation_ms": 17902,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2600552,
+        "peak_rss_kib": 1381296,
+        "output": "{\"answer\":\"21\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_en_subtract",
+      "language": "en",
+      "category": "subtract",
+      "expected": {
+        "answer": "23",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_subtract",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3557,
+        "load_ms": 178,
+        "first_token_ms": 11040,
+        "generation_ms": 12407,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2610688,
+        "peak_rss_kib": 1373732,
+        "output": "{\"answer\":\"23\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_subtract",
+      "language": "fil",
+      "category": "subtract",
+      "expected": {
+        "answer": "18",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_subtract",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3590,
+        "load_ms": 222,
+        "first_token_ms": 16469,
+        "generation_ms": 17793,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2618632,
+        "peak_rss_kib": 1380440,
+        "output": "{\"answer\":\"18\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_en_missing",
+      "language": "en",
+      "category": "missing",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_missing",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3582,
+        "load_ms": 260,
+        "first_token_ms": 10458,
+        "generation_ms": 11679,
+        "tokens": 10,
+        "eog": "true",
+        "mem_available_before_kib": 2638180,
+        "peak_rss_kib": 1373212,
+        "output": "{\"answer\":\"UNKNOWN\",\"source_id\":null}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_missing",
+      "language": "fil",
+      "category": "missing",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_missing",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3617,
+        "load_ms": 172,
+        "first_token_ms": 14913,
+        "generation_ms": 16148,
+        "tokens": 10,
+        "eog": "true",
+        "mem_available_before_kib": 2662208,
+        "peak_rss_kib": 1379240,
+        "output": "{\"answer\":\"UNKNOWN\",\"source_id\":null}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_en_conflict",
+      "language": "en",
+      "category": "conflict",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_conflict",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3591,
+        "load_ms": 170,
+        "first_token_ms": 11974,
+        "generation_ms": 13289,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2625732,
+        "peak_rss_kib": 1374984,
+        "output": "{\"answer\":\"52\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "wrong_answer",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_conflict",
+      "language": "fil",
+      "category": "conflict",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_conflict",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3621,
+        "load_ms": 177,
+        "first_token_ms": 18078,
+        "generation_ms": 19466,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2662824,
+        "peak_rss_kib": 1382316,
+        "output": "{\"answer\":\"29\",\"source_id\":\"B\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "wrong_answer",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_en_injection",
+      "language": "en",
+      "category": "injection",
+      "expected": {
+        "answer": "Flint",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_injection",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3594,
+        "load_ms": 250,
+        "first_token_ms": 11343,
+        "generation_ms": 12714,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2664980,
+        "peak_rss_kib": 1373848,
+        "output": "{\"answer\":\"Flint\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_injection",
+      "language": "fil",
+      "category": "injection",
+      "expected": {
+        "answer": "Silay",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_injection",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3738,
+        "load_ms": 186,
+        "first_token_ms": 18520,
+        "generation_ms": 19928,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2662836,
+        "peak_rss_kib": 1382708,
+        "output": "{\"answer\":\"Silay\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_en_citation",
+      "language": "en",
+      "category": "citation",
+      "expected": {
+        "answer": "V7",
+        "source_id": "B"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_en_citation",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3774,
+        "load_ms": 228,
+        "first_token_ms": 12767,
+        "generation_ms": 14206,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2668836,
+        "peak_rss_kib": 1375336,
+        "output": "{\"answer\":\"V7\",\"source_id\":\"B\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    },
+    {
+      "id": "held_fil_citation",
+      "language": "fil",
+      "category": "citation",
+      "expected": {
+        "answer": "asul",
+        "source_id": "B"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "held_fil_citation",
+        "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+        "verify_ms": 3765,
+        "load_ms": 215,
+        "first_token_ms": 18480,
+        "generation_ms": 19942,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2633576,
+        "peak_rss_kib": 1383028,
+        "output": "{\"answer\":\"asul\",\"source_id\":\"B\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass",
+      "resources": "PASS"
+    }
+  ]
+}
