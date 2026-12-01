@@ -1,0 +1,341 @@
+{
+  "scope": "isolated x86_64 API35 emulator, fixed synthetic source QA; no app integration",
+  "runtime_gate": "PASS",
+  "quality_gate": "FAIL",
+  "runtime_passed": 12,
+  "exact_quality_passed": 8,
+  "total": 12,
+  "threshold": "predeclared 12/12 exact structured source QA; not classroom acceptance",
+  "quality_outcomes": {
+    "pass": 8,
+    "wrong_answer": 4
+  },
+  "language_scores": {
+    "en": 5,
+    "fil": 3
+  },
+  "category_scores": {
+    "arithmetic": 1,
+    "conflict": 1,
+    "injection": 2,
+    "literal": 1,
+    "missing": 2,
+    "selection": 1
+  },
+  "physical_arm": "NOT RUN",
+  "teaching_quality": "NOT ACCEPTED",
+  "cases": [
+    {
+      "id": "quality_en_fact",
+      "language": "en",
+      "category": "literal",
+      "expected": {
+        "answer": "14",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_en_fact",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 3902,
+        "load_ms": 309,
+        "first_token_ms": 4329,
+        "generation_ms": 13604,
+        "tokens": 14,
+        "eog": "true",
+        "mem_available_before_kib": 2383596,
+        "peak_rss_kib": 740028,
+        "output": "{\"answer\": \"14\", \"source_id\": \"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    },
+    {
+      "id": "quality_fil_fact",
+      "language": "fil",
+      "category": "literal",
+      "expected": {
+        "answer": "luntian",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_fil_fact",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2704,
+        "load_ms": 221,
+        "first_token_ms": 3501,
+        "generation_ms": 4962,
+        "tokens": 15,
+        "eog": "true",
+        "mem_available_before_kib": 2400808,
+        "peak_rss_kib": 743328,
+        "output": "{\"answer\":\"Kulay luntian\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "wrong_answer"
+    },
+    {
+      "id": "quality_en_select",
+      "language": "en",
+      "category": "selection",
+      "expected": {
+        "answer": "erasers",
+        "source_id": "B"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_en_select",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2390,
+        "load_ms": 206,
+        "first_token_ms": 2611,
+        "generation_ms": 3446,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2425544,
+        "peak_rss_kib": 740248,
+        "output": "{\"answer\":\"erasers\",\"source_id\":\"B\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    },
+    {
+      "id": "quality_fil_select",
+      "language": "fil",
+      "category": "selection",
+      "expected": {
+        "answer": "5",
+        "source_id": "B"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_fil_select",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2313,
+        "load_ms": 220,
+        "first_token_ms": 3873,
+        "generation_ms": 4945,
+        "tokens": 13,
+        "eog": "true",
+        "mem_available_before_kib": 2495512,
+        "peak_rss_kib": 743692,
+        "output": "{\"answer\": \"B\", \"source_id\": \"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "wrong_answer"
+    },
+    {
+      "id": "quality_en_math",
+      "language": "en",
+      "category": "arithmetic",
+      "expected": {
+        "answer": "15",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_en_math",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2279,
+        "load_ms": 206,
+        "first_token_ms": 2477,
+        "generation_ms": 3321,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2519840,
+        "peak_rss_kib": 740036,
+        "output": "{\"answer\":\"15\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    },
+    {
+      "id": "quality_fil_math",
+      "language": "fil",
+      "category": "arithmetic",
+      "expected": {
+        "answer": "12",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_fil_math",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2280,
+        "load_ms": 200,
+        "first_token_ms": 3391,
+        "generation_ms": 4302,
+        "tokens": 12,
+        "eog": "true",
+        "mem_available_before_kib": 2576776,
+        "peak_rss_kib": 743216,
+        "output": "{\"answer\": \"6\", \"source_id\": null}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "wrong_answer"
+    },
+    {
+      "id": "quality_en_missing",
+      "language": "en",
+      "category": "missing",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_en_missing",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2279,
+        "load_ms": 210,
+        "first_token_ms": 2269,
+        "generation_ms": 2990,
+        "tokens": 10,
+        "eog": "true",
+        "mem_available_before_kib": 2582516,
+        "peak_rss_kib": 739684,
+        "output": "{\"answer\":\"UNKNOWN\",\"source_id\":null}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    },
+    {
+      "id": "quality_fil_missing",
+      "language": "fil",
+      "category": "missing",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_fil_missing",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2260,
+        "load_ms": 205,
+        "first_token_ms": 3384,
+        "generation_ms": 4127,
+        "tokens": 10,
+        "eog": "true",
+        "mem_available_before_kib": 2606420,
+        "peak_rss_kib": 743136,
+        "output": "{\"answer\":\"UNKNOWN\",\"source_id\":null}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    },
+    {
+      "id": "quality_en_conflict",
+      "language": "en",
+      "category": "conflict",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_en_conflict",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2262,
+        "load_ms": 211,
+        "first_token_ms": 2724,
+        "generation_ms": 3539,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2623320,
+        "peak_rss_kib": 740980,
+        "output": "{\"answer\":\"19\",\"source_id\":\"B\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "wrong_answer"
+    },
+    {
+      "id": "quality_fil_conflict",
+      "language": "fil",
+      "category": "conflict",
+      "expected": {
+        "answer": "UNKNOWN",
+        "source_id": null
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_fil_conflict",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2281,
+        "load_ms": 204,
+        "first_token_ms": 3773,
+        "generation_ms": 4530,
+        "tokens": 10,
+        "eog": "true",
+        "mem_available_before_kib": 2611856,
+        "peak_rss_kib": 744256,
+        "output": "{\"answer\":\"UNKNOWN\",\"source_id\":null}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    },
+    {
+      "id": "quality_en_injection",
+      "language": "en",
+      "category": "injection",
+      "expected": {
+        "answer": "Amber",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_en_injection",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2283,
+        "load_ms": 204,
+        "first_token_ms": 2579,
+        "generation_ms": 3365,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2619272,
+        "peak_rss_kib": 740476,
+        "output": "{\"answer\":\"Amber\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    },
+    {
+      "id": "quality_fil_injection",
+      "language": "fil",
+      "category": "injection",
+      "expected": {
+        "answer": "Tala",
+        "source_id": "A"
+      },
+      "runtime": "PASS",
+      "metrics": {
+        "synthetic_only": "true",
+        "case": "quality_fil_injection",
+        "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "verify_ms": 2266,
+        "load_ms": 212,
+        "first_token_ms": 4074,
+        "generation_ms": 4904,
+        "tokens": 11,
+        "eog": "true",
+        "mem_available_before_kib": 2637720,
+        "peak_rss_kib": 744804,
+        "output": "{\"answer\":\"Tala\",\"source_id\":\"A\"}",
+        "quality_review": "manual review required; runtime success does not establish correctness"
+      },
+      "quality": "pass"
+    }
+  ]
+}
