@@ -26,7 +26,12 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private MainActivity screen;
     private String stage = "startup";
     private int launcherAnrsDismissed;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private boolean restartPhase;
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        restartPhase = "verify-restart".equals(args.getString("phase"));
+        start();
+    }
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -39,6 +44,12 @@ public final class OfflineSmokeRunner extends Instrumentation {
             AccessibilityServiceInfo info = ui.getServiceInfo();
             info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
             ui.setServiceInfo(info);
+            if (restartPhase) {
+                verifyRestart();
+                result.putString("stream", "\nTEACHMATE_ANDROID_RESTART_PASS: new process, private library persists, incomplete and complete snapshots recover, review reset\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             stage = "navigation and cancellation";
             onMain(() -> {
                 View root = root();
@@ -124,7 +135,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             }
             waitStatus("File operation cancelled;");
             expectLocked(false);
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            exerciseLibrary();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -133,6 +145,130 @@ public final class OfflineSmokeRunner extends Instrumentation {
         } finally {
             if (screen != null) screen.finish();
         }
+    }
+    private void tapApp(String name) { onMain(() -> button(root(), name).performClick()); }
+    private void selectSnapshot(String label) {
+        tapApp("Browse private library");
+        clickAppDialog(label);
+    }
+    private void restoreWithPicker(String file) {
+        tapApp("Restore private library");
+        selectDownloads();
+        click(waitNode(true, n -> label(n, file), "local library backup " + file));
+    }
+    private void checkTitle(String expected) {
+        onMain(() -> expect(field(root(), "Enter quiz title").getText().toString().equals(expected), "expected editor title: " + expected));
+    }
+    private static String rowLabel(int index, String title) { return index + ". " + title + " · 2 question(s) · English"; }
+    private void exerciseLibrary() {
+        stage = "save complete reviewed library snapshot";
+        tapApp("Save to private library");
+        waitStatus("Private library snapshot saved (1 of 30).");
+        expectLocked(false);
+        stage = "save incomplete independent snapshot";
+        onMain(() -> {
+            field(root(), "Enter quiz title").setText("Unfinished synthetic draft");
+            field(root(), "Enter a question").setText("");
+            answerSpinner().setSelection(0);
+        });
+        expectLocked(true);
+        tapApp("Save to private library");
+        waitStatus("Private library snapshot saved (2 of 30).");
+        stage = "real library backup";
+        saveWithPicker("Backup private library", "Private library backup saved.");
+        stage = "browse and cancel library replacement";
+        selectSnapshot(rowLabel(2, "Synthetic test quiz"));
+        clickAppDialog("Open snapshot");
+        clickAppDialog("Cancel");
+        waitStatus("Library open cancelled;");
+        checkTitle("Unfinished synthetic draft");
+        stage = "browse and reopen complete library snapshot";
+        selectSnapshot(rowLabel(2, "Synthetic test quiz"));
+        clickAppDialog("Open snapshot");
+        clickAppDialog("Replace");
+        waitStatus("Private library snapshot reopened.");
+        checkTitle("Synthetic test quiz");
+        expectLocked(true);
+        onMain(() -> {
+            expect(field(root(), "Enter a question").getText().toString().equals("First synthetic question"), "library first question exact");
+            expect(answerSpinner().getSelectedItemPosition() == 2, "library first answer exact");
+            button(root(), "Next").performClick();
+            expect(field(root(), "Enter a question").getText().toString().equals("Second synthetic question"), "library second question exact");
+            expect(answerSpinner().getSelectedItemPosition() == 4, "library second answer exact");
+        });
+        review(true);
+        expectLocked(false);
+        stage = "cancel library deletion";
+        selectSnapshot(rowLabel(1, "Unfinished synthetic draft"));
+        clickAppDialog("Delete snapshot");
+        clickAppDialog("Cancel");
+        waitStatus("Library deletion cancelled;");
+        expectLocked(false);
+        stage = "confirm library deletion";
+        selectSnapshot(rowLabel(1, "Unfinished synthetic draft"));
+        clickAppDialog("Delete snapshot");
+        clickAppDialog("Delete");
+        waitStatus("Private library snapshot deleted;");
+        expectLocked(false);
+        selectSnapshot(rowLabel(1, "Synthetic test quiz"));
+        clickAppDialog("Cancel");
+        waitStatus("Library browsing cancelled;");
+        stage = "invalid library restore refuses individual draft";
+        restoreWithPicker("teachmate-quiz-draft.json");
+        waitStatus("Invalid or unreadable private library backup;");
+        expectLocked(false);
+        stage = "cancel valid library restore";
+        restoreWithPicker("teachmate-private-library.tmlib");
+        clickAppDialog("Cancel");
+        waitStatus("Library restore cancelled;");
+        expectLocked(false);
+        selectSnapshot(rowLabel(1, "Synthetic test quiz"));
+        clickAppDialog("Cancel");
+        waitStatus("Library browsing cancelled;");
+        stage = "confirm actual library backup restore";
+        restoreWithPicker("teachmate-private-library.tmlib");
+        clickAppDialog("Restore library");
+        waitStatus("Private library restored (2 snapshots);");
+        checkTitle("Synthetic test quiz");
+        expectLocked(false);
+        stage = "restored incomplete library snapshot";
+        selectSnapshot(rowLabel(1, "Unfinished synthetic draft"));
+        clickAppDialog("Open snapshot");
+        clickAppDialog("Replace");
+        waitStatus("Private library snapshot reopened.");
+        checkTitle("Unfinished synthetic draft");
+        expectLocked(true);
+        onMain(() -> {
+            button(root(), "Next").performClick();
+            expect(field(root(), "Enter a question").getText().toString().isEmpty(), "incomplete question retained");
+            expect(answerSpinner().getSelectedItemPosition() == 0, "unselected answer retained");
+        });
+    }
+    private void verifyRestart() {
+        stage = "new process persistent on-device library";
+        checkTitle("");
+        expectLocked(true);
+        selectSnapshot(rowLabel(1, "Unfinished synthetic draft"));
+        clickAppDialog("Open snapshot");
+        clickAppDialog("Replace");
+        waitStatus("Private library snapshot reopened.");
+        checkTitle("Unfinished synthetic draft");
+        expectLocked(true);
+        onMain(() -> {
+            button(root(), "Next").performClick();
+            expect(field(root(), "Enter a question").getText().toString().isEmpty(), "incomplete snapshot after restart");
+        });
+        selectSnapshot(rowLabel(2, "Synthetic test quiz"));
+        clickAppDialog("Open snapshot");
+        clickAppDialog("Replace");
+        waitStatus("Private library snapshot reopened.");
+        checkTitle("Synthetic test quiz");
+        expectLocked(true);
+        onMain(() -> {
+            expect(answerSpinner().getSelectedItemPosition() == 2, "first answer persisted");
+            button(root(), "Next").performClick();
+            expect(answerSpinner().getSelectedItemPosition() == 4, "second answer persisted");
+        });
     }
     private void onMain(Runnable action) {
         AtomicReference<Throwable> problem = new AtomicReference<>();

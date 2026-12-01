@@ -13,3 +13,9 @@ Status: NOT RUN. Use only synthetic quiz data on a test device; do not use real 
 
 ## Remaining acceptance
 Physical-device acceptance, Gradle/Android lint (SDK-only hosted gate does not run lint), native DOCX integration, toolkit parity, offline library and backups, classroom/operator acceptance, stable release signing and public distribution remain separate gates.
+
+
+## Alpha.3 private library checks (NOT RUN)
+- Explicitly save a completed reviewed synthetic draft and an incomplete draft as separate snapshots. Verify later unsaved edits do not alter either snapshot. Reopen both after closing or force-stopping the app; review must be locked for reopened content.
+- Export a full .tmlib backup into a user-selected local folder. Cancel and confirm a snapshot deletion; verify the current editor is untouched. Cancel and confirm library restoration after previewing counts; restoration replaces the entire saved library, not the editor. Verify an invalid file is refused and the existing library is retained.
+- Retain a separate backup before debug APK replacement/uninstall. App-private data disappears on uninstall/clear storage; backup contains answers in plaintext. Verify backup availability and restoration on an authorized device. Do not remove existing app data without consent.

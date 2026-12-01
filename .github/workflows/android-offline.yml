@@ -31,9 +31,10 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/teachmate-android-classes"
           mkdir -p "$classes"
-          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/QuizDraft.java android/app/src/main/java/org/teachmate/offline/QuizReview.java android/tests/QuizDraftContract.java android/tests/QuizReviewContract.java
+          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/QuizDraft.java android/app/src/main/java/org/teachmate/offline/QuizReview.java android/app/src/main/java/org/teachmate/offline/DraftLibrary.java android/app/src/main/java/org/teachmate/offline/LibraryStore.java android/tests/QuizDraftContract.java android/tests/QuizReviewContract.java android/tests/DraftLibraryContract.java
           java -cp "$classes" org.teachmate.offline.QuizDraftContract
           java -cp "$classes" org.teachmate.offline.QuizReviewContract
+          java -cp "$classes" org.teachmate.offline.DraftLibraryContract
           node --experimental-strip-types android/tests/desktop-interop.mjs "$classes"
           node --experimental-strip-types android/tests/desktop-review-interop.mjs "$classes"
       - name: Compile both debug APKs with pinned Android SDK tools
@@ -128,21 +129,33 @@ jobs:
           adb install instrumentation/app-debug-androidTest.apk
           adb shell am start -W -n org.teachmate.offline/.MainActivity
           adb shell am force-stop com.google.android.apps.nexuslauncher
-          timeout 360 adb shell am instrument -w -r org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-smoke.txt"
+          timeout 600 adb shell am instrument -w -r org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-smoke.txt"
           grep -F "TEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF" "$RUNNER_TEMP/android-smoke.txt"
           if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-smoke.txt"; then exit 1; fi
+          grep -F "native library save/browse/open/delete, real library backup/restore/cancel/refusal" "$RUNNER_TEMP/android-smoke.txt"
+      - name: Verify on-device library across an actual process restart
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb shell am force-stop org.teachmate.offline
+          adb shell am start -W -n org.teachmate.offline/.MainActivity
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          timeout 240 adb shell am instrument -w -r -e phase verify-restart org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-restart.txt"
+          grep -F TEACHMATE_ANDROID_RESTART_PASS "$RUNNER_TEMP/android-restart.txt"
+          if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-restart.txt"; then exit 1; fi
       - name: Independently verify actual local Downloads files
         shell: bash
         run: |
           set -euo pipefail
           target="$RUNNER_TEMP/teachmate-picker-files"
           mkdir -p "$target"
-          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt; do
+          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt teachmate-private-library.tmlib; do
             adb pull "/sdcard/Download/$name" "$target/$name"
           done
+          adb exec-out run-as org.teachmate.offline cat no_backup/teachmate-library-v1.tmlib > "$target/private-library-after-restart.tmlib"
           python3 - "$target" <<'PY'
           from pathlib import Path
-          import sys, json, hashlib
+          import sys, json, hashlib, struct
           root=Path(sys.argv[1])
           draft=json.loads((root/"teachmate-quiz-draft.json").read_text(encoding="utf-8"))
           assert draft == {
@@ -159,6 +172,27 @@ jobs:
           assert (root/"teachmate-teacher-quiz.txt").read_bytes()==teacher
           assert b"Answer Key" not in student
           print("PASS actual local document-provider files: exact quiz JSON, student text and isolated teacher answer key")
+          backup=(root/"teachmate-private-library.tmlib").read_bytes()
+          assert backup==(root/"private-library-after-restart.tmlib").read_bytes()
+          magic=b"TEACHMATE-LIBRARY"
+          assert backup.startswith(magic) and hashlib.sha256(backup[:-32]).digest()==backup[-32:]
+          version,count=struct.unpack_from(">II",backup,len(magic))
+          assert (version,count)==(1,2)
+          pos=len(magic)+8
+          records=[]
+          for _ in range(count):
+              length,=struct.unpack_from(">I",backup,pos)
+              pos+=4
+              records.append(json.loads(backup[pos:pos+length]))
+              pos+=length
+          assert pos==len(backup)-32
+          assert records[1]==draft
+          incomplete=json.loads(json.dumps(draft))
+          incomplete["draft"]["title"]="Unfinished synthetic draft"
+          incomplete["draft"]["items"][1]["question"]=""
+          incomplete["draft"]["items"][1]["answer"]=-1
+          assert records[0]==incomplete
+          print("PASS actual private library matches exported backup after process restart; exact completed and incomplete schema-1 drafts")
           for p in sorted(root.iterdir()): print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
           PY
       - name: Capture final synthetic emulator screenshot
@@ -175,6 +209,7 @@ jobs:
           path: |
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/android-smoke.txt
+            ${{ runner.temp }}/android-restart.txt
             ${{ runner.temp }}/android-logcat.txt
             ${{ runner.temp }}/teachmate-emulator.png
             ${{ runner.temp }}/teachmate-picker-files/

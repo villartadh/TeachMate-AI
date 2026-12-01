@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /** Native, offline manual quiz workspace. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104;
+    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final QuizReview reviewed = new QuizReview();
     private QuizDraft draft = new QuizDraft();
@@ -40,12 +40,15 @@ public final class MainActivity extends Activity {
     private Spinner language, answer;
     private TextView counter, status, reviewState;
     private Button previous, next, add, remove, open, save, review, student, teacher;
+    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore;
+    private LibraryStore library;
     private byte[] pendingSave;
     private int pendingRequest;
     private boolean busy, displaying;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        library = new LibraryStore(getNoBackupFilesDir());
         // Never let the platform autosave teacher content in instance-state bundles or Android backups.
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -70,7 +73,7 @@ public final class MainActivity extends Activity {
         TextView heading = label(content, "TeachMate AI · Offline quiz", 25);
         heading.setTextColor(Color.rgb(13, 83, 87));
         label(content, "Manual authoring • No account, AI connection or network permission.", 15);
-        label(content, "Private draft files contain answers. Save explicitly before leaving; no automatic recovery after process termination. Choose a local file location.", 14);
+        label(content, "Private drafts and backups contain answers. Save explicitly to the private library or a local file before leaving. Unsaved edits are not recovered automatically.", 14);
         label(content, "Quiz title", 16);
         title = field(content, "Enter quiz title", 1);
         label(content, "Draft language", 16);
@@ -112,6 +115,12 @@ public final class MainActivity extends Activity {
         label(content, "Private draft recovery", 19);
         save = button(content, "Save private draft (.json)", this::saveDraft);
         open = button(content, "Open private quiz draft", this::openDraft);
+        label(content, "On-device private library", 19);
+        label(content, "Save up to 30 separate snapshots (8 MiB total). Keep a separate local backup; uninstalling the app removes its library. Backups are not encrypted.", 14);
+        librarySave = button(content, "Save to private library", this::saveToLibrary);
+        libraryBrowse = button(content, "Browse private library", this::browseLibrary);
+        libraryBackup = button(content, "Backup private library", this::backupLibrary);
+        libraryRestore = button(content, "Restore private library", this::restoreLibrary);
         status = label(content, "Draft not saved. Later edits are never saved automatically.", 14);
         label(content, "Review and classroom copies", 19);
         reviewState = label(content, "Not reviewed. Complete all questions, then review.", 16);
@@ -125,7 +134,7 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
         scroll.requestApplyInsets();
         showDraft();
-        if (state != null) report("New blank session after process restart. Reopen a saved private draft if available.");
+        if (state != null) report("New blank session after process restart. Reopen a saved private library snapshot or draft file if available.");
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -219,6 +228,10 @@ public final class MainActivity extends Activity {
         remove.setEnabled(!busy && draft.items.size() > 1);
         open.setEnabled(!busy);
         save.setEnabled(!busy);
+        librarySave.setEnabled(!busy);
+        libraryBrowse.setEnabled(!busy);
+        libraryBackup.setEnabled(!busy);
+        libraryRestore.setEnabled(!busy);
         review.setEnabled(!busy);
         student.setEnabled(!busy && reviewed.isReviewed());
         teacher.setEnabled(!busy && reviewed.isReviewed());
@@ -302,6 +315,162 @@ public final class MainActivity extends Activity {
             report("Unable to save: invalid draft text or size. Keep the current draft and correct the fields.");
         }
     }
+    private boolean active() { return !isDestroyed() && !isFinishing(); }
+    private void libraryResult(String message) {
+        if (active()) { setBusy(false); report(message); }
+    }
+    private void saveToLibrary() {
+        capture();
+        final QuizDraft snapshot;
+        try { snapshot = QuizDraft.decode(draft.encode()); }
+        catch (IllegalArgumentException invalid) { report("Invalid draft text; current draft retained."); return; }
+        setBusy(true);
+        report("Saving a private library snapshot…");
+        files.execute(() -> {
+            String outcome;
+            try {
+                DraftLibrary next = library.append(snapshot);
+                outcome = "Private library snapshot saved (" + next.size() + " of " + DraftLibrary.MAX_ENTRIES
+                    + "). Later edits are not saved automatically.";
+            } catch (IllegalArgumentException limit) {
+                outcome = "Private library capacity reached. Back up and remove snapshots before saving again.";
+            } catch (Exception failed) {
+                outcome = "Library save failed; current draft and previous library retained. Restore a valid backup if the library is corrupt.";
+            }
+            final String message = outcome;
+            runOnUiThread(() -> libraryResult(message));
+        });
+    }
+    private void browseLibrary() {
+        capture();
+        setBusy(true);
+        files.execute(() -> {
+            try {
+                LibraryStore.Current current = library.inspect();
+                if (current.corrupt()) {
+                    runOnUiThread(() -> libraryResult("Private library is corrupt. Restore a valid backup to replace it.")); return;
+                }
+                if (current.library.size() == 0) {
+                    runOnUiThread(() -> libraryResult("Private library is empty. Save a snapshot first.")); return;
+                }
+                String[] labels = new String[current.library.size()];
+                for (int i = 0; i < labels.length; i++) {
+                    QuizDraft entry = current.library.open(i);
+                    labels[i] = (i + 1) + ". " + snapshotTitle(entry) + " · " + entry.items.size() + " question(s) · " + entry.language;
+                }
+                runOnUiThread(() -> {
+                    if (!active()) return;
+                    new AlertDialog.Builder(this).setTitle("Private library (newest first)")
+                        .setItems(labels, (d, position) -> snapshotActions(current, position))
+                        .setNegativeButton("Cancel", (d, w) -> libraryResult("Library browsing cancelled; current draft retained."))
+                        .setOnCancelListener(d -> libraryResult("Library browsing cancelled; current draft retained.")).show();
+                });
+            } catch (Exception failed) { runOnUiThread(() -> libraryResult("Unable to read the private library; current draft retained.")); }
+        });
+    }
+    private static String snapshotTitle(QuizDraft entry) {
+        String title = entry.title.replaceAll("[\\p{C}\\s]+", " ").trim();
+        if (title.isEmpty()) return "(untitled)";
+        int count = title.codePointCount(0, title.length());
+        return count > 100 ? title.substring(0, title.offsetByCodePoints(0, 100)) + "…" : title;
+    }
+    private void snapshotActions(LibraryStore.Current current, int position) {
+        files.execute(() -> {
+            try {
+                QuizDraft candidate = current.library.open(position);
+                runOnUiThread(() -> { if (active()) showSnapshotActions(current, position, candidate); });
+            } catch (Exception failed) { runOnUiThread(() -> libraryResult("Unable to open snapshot; current draft retained.")); }
+        });
+    }
+    private void showSnapshotActions(LibraryStore.Current current, int position, QuizDraft candidate) {
+        new AlertDialog.Builder(this).setTitle(snapshotTitle(candidate))
+            .setMessage("Questions: " + candidate.items.size() + "\nLanguage: " + candidate.language
+                + "\nOpening replaces the current in-memory draft and clears teacher review. Deletion removes only this saved snapshot.")
+            .setNeutralButton("Delete snapshot", (d, w) -> confirmDelete(current, position, candidate))
+            .setNegativeButton("Cancel", (d, w) -> libraryResult("Library browsing cancelled; current draft retained."))
+            .setPositiveButton("Open snapshot", (d, w) -> confirmSnapshotOpen(candidate))
+            .setOnCancelListener(d -> libraryResult("Library browsing cancelled; current draft retained.")).show();
+    }
+    private void confirmSnapshotOpen(QuizDraft candidate) {
+        new AlertDialog.Builder(this).setTitle("Replace current quiz draft?")
+            .setMessage("Open saved snapshot: " + snapshotTitle(candidate) + "? Unsaved current changes will be replaced. Review is not imported.")
+            .setNegativeButton("Cancel", (d, w) -> libraryResult("Library open cancelled; current draft retained."))
+            .setPositiveButton("Replace", (d, w) -> {
+                reviewed.invalidate(); draft = candidate; index = 0; setBusy(false); showDraft();
+                report("Private library snapshot reopened. Teacher review is required before classroom export.");
+            }).setOnCancelListener(d -> libraryResult("Library open cancelled; current draft retained.")).show();
+    }
+    private void confirmDelete(LibraryStore.Current current, int position, QuizDraft candidate) {
+        new AlertDialog.Builder(this).setTitle("Delete saved snapshot?")
+            .setMessage("Delete " + snapshotTitle(candidate) + " from the private library? This does not change the current editor or external backups.")
+            .setNegativeButton("Cancel", (d, w) -> libraryResult("Library deletion cancelled; snapshot retained."))
+            .setPositiveButton("Delete", (d, w) -> {
+                files.execute(() -> {
+                    String outcome;
+                    try { library.replace(current, current.library.remove(position)); outcome = "Private library snapshot deleted; current draft retained."; }
+                    catch (Exception failed) { outcome = "Library deletion failed or library changed; reopen the library and try again."; }
+                    final String message = outcome;
+                    runOnUiThread(() -> libraryResult(message));
+                });
+            }).setOnCancelListener(d -> libraryResult("Library deletion cancelled; snapshot retained.")).show();
+    }
+    private void backupLibrary() {
+        capture();
+        setBusy(true);
+        files.execute(() -> {
+            try {
+                LibraryStore.Current current = library.inspect();
+                if (current.corrupt()) throw new java.io.IOException("Corrupt library");
+                byte[] snapshot = current.library.encode();
+                runOnUiThread(() -> {
+                    if (active()) startWrite(BACKUP_LIBRARY, snapshot, "application/octet-stream", "teachmate-private-library.tmlib");
+                });
+            } catch (Exception failed) { runOnUiThread(() -> libraryResult("Unable to back up the private library; existing data retained.")); }
+        });
+    }
+    private void restoreLibrary() {
+        capture();
+        pendingRequest = RESTORE_LIBRARY;
+        setBusy(true);
+        try { startActivityForResult(documentIntent(Intent.ACTION_OPEN_DOCUMENT, "*/*"), RESTORE_LIBRARY); }
+        catch (ActivityNotFoundException | SecurityException unavailable) {
+            pendingRequest = 0; libraryResult("No document picker available.");
+        }
+    }
+    private void readLibraryBackup(Uri uri) {
+        files.execute(() -> {
+            final DraftLibrary candidate;
+            final LibraryStore.Current current;
+            try {
+                try (InputStream input = getContentResolver().openInputStream(uri)) {
+                    if (input == null) throw new java.io.IOException("No input");
+                    candidate = DraftLibrary.decode(DraftLibrary.readBounded(input));
+                }
+                current = library.inspect();
+            } catch (Exception invalid) {
+                runOnUiThread(() -> libraryResult("Invalid or unreadable private library backup; current library and draft retained."));
+                return;
+            }
+            runOnUiThread(() -> {
+                if (!active()) return;
+                String existing = current.corrupt() ? "The current private library is corrupt."
+                    : "The current private library contains " + current.library.size() + " snapshot(s).";
+                new AlertDialog.Builder(this).setTitle("Replace entire private library?")
+                    .setMessage(existing + "\nBackup contains " + candidate.size()
+                        + " snapshot(s). Restoring replaces the whole saved library; it does not merge or change the current quiz editor. Backup your existing library first if needed.")
+                    .setNegativeButton("Cancel", (d, w) -> libraryResult("Library restore cancelled; current library and draft retained."))
+                    .setPositiveButton("Restore library", (d, w) -> {
+                        files.execute(() -> {
+                            String outcome;
+                            try { library.replace(current, candidate); outcome = "Private library restored (" + candidate.size() + " snapshots); current draft retained."; }
+                            catch (Exception failed) { outcome = "Library restore failed or library changed; existing library and draft retained."; }
+                            final String message = outcome;
+                            runOnUiThread(() -> libraryResult(message));
+                        });
+                    }).setOnCancelListener(d -> libraryResult("Library restore cancelled; current library and draft retained.")).show();
+            });
+        });
+    }
     private void startWrite(int request, byte[] snapshot, String mime, String filename) {
         pendingSave = snapshot;
         pendingRequest = request;
@@ -324,7 +493,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER) return;
+        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY) return;
         if (pendingRequest != 0 && request != pendingRequest) return;
         Uri uri = data == null ? null : data.getData();
         byte[] snapshot = pendingSave;
@@ -337,11 +506,12 @@ public final class MainActivity extends Activity {
         if (!"content".equals(uri.getScheme())) {
             setBusy(false); report("Unsupported document location; current draft retained."); return;
         }
-        if (activeRequest != request || (request != OPEN && snapshot == null)) {
+        if (activeRequest != request || (request != OPEN && request != RESTORE_LIBRARY && snapshot == null)) {
             setBusy(false); report("File operation interrupted. Reopen or save again."); return;
         }
         setBusy(true);
-        report(request == OPEN ? "Validating selected file…" : "Writing selected file…");
+        report(request == OPEN || request == RESTORE_LIBRARY ? "Validating selected file…" : "Writing selected file…");
+        if (request == RESTORE_LIBRARY) { readLibraryBackup(uri); return; }
         files.execute(() -> {
             if (request != OPEN) {
                 String message;
@@ -351,6 +521,7 @@ public final class MainActivity extends Activity {
                     output.flush();
                     message = request == SAVE
                         ? "Private draft snapshot saved. Later edits are not saved automatically. Keep the file private; it includes answers."
+                        : request == BACKUP_LIBRARY ? "Private library backup saved. Keep it private; it contains answers."
                         : request == STUDENT ? "Student text saved; no answer key appended."
                         : "Teacher text saved; keep the answer key private.";
                 } catch (Exception failed) { message = "Save failed; current draft retained. The selected output may be incomplete."; }
@@ -386,7 +557,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (busy) { report("Wait for the current file operation."); return; }
         new AlertDialog.Builder(this).setTitle("Leave offline quiz?")
-            .setMessage("Unsaved changes are not recovered after leaving. Save a private draft first if needed.")
+            .setMessage("Unsaved changes are not recovered after leaving. Save a private library snapshot or draft file first if needed.")
             .setNegativeButton("Stay", null).setPositiveButton("Leave", (d, w) -> finish()).show();
     }
     @Override protected void onDestroy() {
