@@ -46,7 +46,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             ui.setServiceInfo(info);
             if (restartPhase) {
                 verifyRestart();
-                result.putString("stream", "\nTEACHMATE_ANDROID_RESTART_PASS: new process, private mixed library persists, incomplete and complete quiz and worksheet snapshots recover, review reset\n");
+                result.putString("stream", "\nTEACHMATE_ANDROID_RESTART_PASS: new process, private mixed library persists, incomplete and complete quiz and worksheet and complete reviewer and rubric snapshots recover, review reset\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }
@@ -137,7 +137,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             expectLocked(false);
             exerciseLibrary();
             exerciseWorksheet();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            exerciseNewTools();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -150,7 +151,19 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private void tapApp(String name) { onMain(() -> button(root(), name).performClick()); }
     private void selectSnapshot(String label) {
         tapApp("Browse private library");
-        clickAppDialog(label);
+        long deadline = SystemClock.elapsedRealtime() + TIMEOUT;
+        boolean forward = false;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            if (root != null && "org.teachmate.offline".equals(String.valueOf(root.getPackageName()))) {
+                AccessibilityNodeInfo target = findNode(root,n -> label(n,label) && n.isVisibleToUser());
+                if (target != null) { click(target); return; }
+                AccessibilityNodeInfo list = findNode(root,n -> n.isScrollable() && "android.widget.ListView".equals(String.valueOf(n.getClassName())));
+                if (list != null && !list.performAction(forward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) forward=true;
+            }
+            SystemClock.sleep(300);
+        }
+        throw new AssertionError("Missing private library row "+label);
     }
     private void restoreWithPicker(String file) {
         tapApp("Restore private library");
@@ -393,37 +406,141 @@ public final class OfflineSmokeRunner extends Instrumentation {
         checkWorksheetTitle("Synthetic worksheet");
         onMain(() -> expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer one"), "cross tool worksheet reopened"));
     }
+    private void checkToolTitle(String tool,String expected) {
+        onMain(() -> expect(field(root(), "Enter "+tool+" title").getText().toString().equals(expected),"expected "+tool+" title: "+expected));
+    }
+    private void toolReview(String tool) {
+        tapApp("Review completed "+tool);clickAppDialog("Confirm review");waitStatus("Teacher review confirmed");expectLocked(false);
+    }
+    private void openToolFile(String tool,String file) {
+        tapApp("Open private "+tool+" draft");selectDownloads();clickLocalFile(file);
+    }
+    private static String newToolLabel(int position,String title,String plural) {
+        return position+". "+title+" · 2 "+plural+" · English";
+    }
+    private void exerciseNewTools() {
+        stage="reviewer native authoring";
+        tapApp("Open reviewer maker");clickAppDialog("Switch");waitStatus("Blank reviewer ready.");
+        expectLocked(true);
+        onMain(() -> {
+            field(root(),"Enter reviewer title").setText("Synthetic reviewer");
+            field(root(),"Enter reviewer overview").setText("Review the concepts.");
+            field(root(),"Enter concept text").setText("First concept");
+            field(root(),"Enter explanation").setText("First explanation");
+            button(root(),"Add concept").performClick();
+            field(root(),"Enter concept text").setText("First concept");
+            field(root(),"Enter explanation").setText("Second explanation");
+        });
+        tapApp("Review completed reviewer");clickAppDialog("OK");waitStatus("Concept 2: concept duplicates");
+        expectLocked(true);
+        onMain(() -> field(root(),"Enter concept text").setText("Second concept"));
+        toolReview("reviewer");
+        onMain(() -> field(root(),"Enter explanation").setText("Temporary edit"));expectLocked(true);
+        onMain(() -> field(root(),"Enter explanation").setText("Second explanation"));expectLocked(true);
+        toolReview("reviewer");
+        stage="reviewer actual local JSON/text and wrong-kind refusal";
+        saveWithPicker("Save private draft (.json)","Private draft snapshot saved.");
+        saveWithPicker("Export reviewer text","Reviewer text saved.");
+        openToolFile("reviewer","teachmate-worksheet-draft.json");
+        waitStatus("Invalid or unreadable private reviewer draft;");expectLocked(false);
+        onMain(() -> field(root(),"Enter reviewer title").setText("Unsaved reviewer"));expectLocked(true);
+        openToolFile("reviewer","teachmate-reviewer-draft.json");clickAppDialog("Cancel");waitStatus("Import cancelled;");
+        checkToolTitle("reviewer","Unsaved reviewer");
+        openToolFile("reviewer","teachmate-reviewer-draft.json");clickAppDialog("Replace");waitStatus("Private draft reopened.");
+        checkToolTitle("reviewer","Synthetic reviewer");expectLocked(true);
+        onMain(() -> {
+            expect(field(root(),"Enter concept text").getText().toString().equals("First concept"),"reviewer first concept restored");
+            button(root(),"Next").performClick();
+            expect(field(root(),"Enter explanation").getText().toString().equals("Second explanation"),"reviewer second explanation restored");
+        });
+        tapApp("Save to private library");waitStatus("Private library snapshot saved (5 of 30).");
+        stage="rubric bounded native authoring and review";
+        tapApp("Open rubric maker");clickAppDialog("Switch");waitStatus("Blank rubric ready.");
+        expectLocked(true);
+        onMain(() -> {
+            expect(!button(root(),"Delete criterion").isEnabled(),"minimum two criteria");
+            field(root(),"Enter rubric title").setText("Synthetic rubric");
+            field(root(),"Enter scoring instructions").setText("Assess the work.");
+            field(root(),"Enter criterion name").setText("Criterion one");
+            for(int i=4;i>=1;i--)field(root(),"Descriptor ("+i+" points)").setText("First descriptor "+i);
+            button(root(),"Next").performClick();
+            field(root(),"Enter criterion name").setText("Criterion two");
+            for(int i=4;i>=1;i--)field(root(),"Descriptor ("+i+" points)").setText("Second descriptor "+i);
+            field(root(),"Descriptor (3 points)").setText("Second descriptor 4");
+        });
+        tapApp("Review completed rubric");clickAppDialog("OK");waitStatus("Criterion 2: complete four distinct descriptors.");
+        expectLocked(true);
+        onMain(() -> field(root(),"Descriptor (3 points)").setText("Second descriptor 3"));
+        toolReview("rubric");
+        onMain(() -> field(root(),"Level 4 label").setText("Changed"));expectLocked(true);
+        onMain(() -> field(root(),"Level 4 label").setText("Excellent"));expectLocked(true);
+        toolReview("rubric");
+        stage="rubric actual local JSON/text and replacement";
+        saveWithPicker("Save private draft (.json)","Private draft snapshot saved.");
+        saveWithPicker("Export rubric text","Rubric text saved.");
+        onMain(() -> field(root(),"Enter rubric title").setText("Unsaved rubric"));
+        openToolFile("rubric","teachmate-rubric-draft.json");clickAppDialog("Replace");waitStatus("Private draft reopened.");
+        checkToolTitle("rubric","Synthetic rubric");expectLocked(true);
+        onMain(() -> {
+            expect(field(root(),"Descriptor (4 points)").getText().toString().equals("First descriptor 4"),"rubric first descriptor restored");
+            button(root(),"Next").performClick();
+            expect(field(root(),"Descriptor (1 points)").getText().toString().equals("Second descriptor 1"),"rubric second descriptor restored");
+        });
+        tapApp("Save to private library");waitStatus("Private library snapshot saved (6 of 30).");
+        stage="v3 actual backup and v2/v3 restore";
+        saveWithPicker("Backup private library","Private library backup saved.");
+        restoreWithPicker("teachmate-private-library-v2.tmlib");clickAppDialog("Restore library");waitStatus("Private library restored (4 snapshots);");
+        checkToolTitle("rubric","Synthetic rubric");
+        restoreWithPicker("teachmate-private-library-v3.tmlib");clickAppDialog("Restore library");waitStatus("Private library restored (6 snapshots);");
+        resumeSnapshot(newToolLabel(2,"Synthetic reviewer","concepts"));checkToolTitle("reviewer","Synthetic reviewer");
+        resumeSnapshot(newToolLabel(1,"Synthetic rubric","criteria"));checkToolTitle("rubric","Synthetic rubric");
+    }
     private void verifyRestart() {
         stage = "new process persistent mixed on-device library";
         checkTitle("");
         expectLocked(true);
-        resumeSnapshot(rowLabel(3, "Unfinished synthetic draft"));
+        resumeSnapshot(rowLabel(5, "Unfinished synthetic draft"));
         checkTitle("Unfinished synthetic draft");
         onMain(() -> {
             button(root(), "Next").performClick();
             expect(field(root(), "Enter a question").getText().toString().isEmpty(), "incomplete quiz after restart");
         });
-        resumeSnapshot(rowLabel(4, "Synthetic test quiz"));
+        resumeSnapshot(rowLabel(6, "Synthetic test quiz"));
         checkTitle("Synthetic test quiz");
         onMain(() -> {
             expect(answerSpinner().getSelectedItemPosition() == 2, "first answer persisted");
             button(root(), "Next").performClick();
             expect(answerSpinner().getSelectedItemPosition() == 4, "second answer persisted");
         });
-        resumeSnapshot(worksheetLabel(1,"Unfinished worksheet"));
+        resumeSnapshot(worksheetLabel(3,"Unfinished worksheet"));
         checkWorksheetTitle("Unfinished worksheet");
         onMain(() -> {
             button(root(), "Next").performClick();
             expect(field(root(), "Enter activity text").getText().toString().isEmpty(), "incomplete worksheet after restart");
             expect(field(root(), "Enter expected answer").getText().toString().isEmpty(), "incomplete expected answer after restart");
         });
-        resumeSnapshot(worksheetLabel(2,"Synthetic worksheet"));
+        resumeSnapshot(worksheetLabel(4,"Synthetic worksheet"));
         checkWorksheetTitle("Synthetic worksheet");
         onMain(() -> {
             expect(field(root(), "Enter worksheet instructions").getText().toString().equals("Sagutin ang bawat gawain."), "worksheet instructions persisted");
             expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer one"), "worksheet first answer persisted");
             button(root(), "Next").performClick();
             expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer two"), "worksheet second answer persisted");
+        });
+        resumeSnapshot(newToolLabel(2,"Synthetic reviewer","concepts"));
+        checkToolTitle("reviewer","Synthetic reviewer");
+        onMain(() -> {
+            expect(field(root(),"Enter reviewer overview").getText().toString().equals("Review the concepts."),"reviewer overview persisted");
+            button(root(),"Next").performClick();
+            expect(field(root(),"Enter explanation").getText().toString().equals("Second explanation"),"reviewer explanation persisted");
+        });
+        resumeSnapshot(newToolLabel(1,"Synthetic rubric","criteria"));
+        checkToolTitle("rubric","Synthetic rubric");
+        onMain(() -> {
+            expect(field(root(),"Level 4 label").getText().toString().equals("Excellent"),"rubric levels persisted");
+            expect(field(root(),"Descriptor (4 points)").getText().toString().equals("First descriptor 4"),"rubric first descriptor persisted");
+            button(root(),"Next").performClick();
+            expect(field(root(),"Descriptor (1 points)").getText().toString().equals("Second descriptor 1"),"rubric second descriptor persisted");
         });
     }
     private void onMain(Runnable action) {
@@ -449,8 +566,11 @@ public final class OfflineSmokeRunner extends Instrumentation {
         if (confirm) waitStatus("Teacher review confirmed");
     }
     private void expectLocked(boolean locked) {
-        onMain(() -> expect(button(root(), "Export student text").isEnabled() != locked
-            && button(root(), "Export teacher text").isEnabled() != locked, "review gate state " + locked));
+        onMain(() -> {
+            View single = find(root(),v -> v instanceof Button && ("Export reviewer text".equals(((Button)v).getText().toString()) || "Export rubric text".equals(((Button)v).getText().toString())));
+            if(single != null) expect(single.isEnabled()!=locked,"single document review gate "+locked);
+            else expect(button(root(), "Export student text").isEnabled()!=locked && button(root(), "Export teacher text").isEnabled()!=locked,"paired review gate "+locked);
+        });
     }
     private boolean statusStarts(String prefix) {
         AtomicBoolean found = new AtomicBoolean();

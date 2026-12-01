@@ -10,6 +10,8 @@ public interface TeachingDraft {
     String getLanguage();
     void setLanguage(String language);
     int itemCount();
+    default int minItems() { return 1; }
+    default int maxItems() { return QuizDraft.MAX_ITEMS; }
     void addBlankItem();
     void removeItem(int position);
     byte[] encode();
@@ -21,6 +23,8 @@ public interface TeachingDraft {
         Object kind = envelope.get("kind");
         if ("assessment".equals(kind)) return QuizDraft.fromEnvelope(envelope);
         if ("worksheet".equals(kind)) return WorksheetDraft.fromEnvelope(envelope);
+        if ("reviewer".equals(kind)) return ReviewerDraft.fromEnvelope(envelope);
+        if ("rubric".equals(kind)) return RubricDraft.fromEnvelope(envelope);
         throw new IllegalArgumentException("Unsupported teaching draft");
     }
 }

@@ -25,3 +25,7 @@ Physical-device acceptance, Gradle/Android lint (SDK-only hosted gate does not r
 - Switch quiz/worksheet with confirmation; Cancel retains unsaved data. Create English and Filipino worksheets, add/navigate/delete activities, edit instructions and answers. Check review is refused when incomplete or duplicate and that edits clear approval.
 - Export student/teacher text via local picker; verify only the teacher copy appends expected answers. Save worksheet schema-1 JSON, reopen by confirmation, reject quiz or malformed file in worksheet editor.
 - Save complete and incomplete worksheet plus quiz snapshots, export v2 mixed backup, restore old v1 quiz-only backup and restore mixed backup explicitly; verify cross-tool reopen and review reset. Keep separate backups before debug APK changes. Test font scaling, orientation, screen reader, and physical document provider. Native DOCX remains pending.
+
+## Alpha.5 extension (NOT RUN on physical devices)
+- Switch to reviewer and rubric; verify overview/concepts, fixed rubric levels and 2–8 criteria, scrolling, large font, screen reader and orientation on authorized test devices.
+- Review incomplete/duplicate fields, confirm review, export single text documents, edit to relock, save/reopen private JSON and v3 backup; confirm earlier v1/v2 backups still restore. Confirm cross-tool reopen resets review and leaves current editor unchanged on cancellation. Verify no personal student data or network needed.
