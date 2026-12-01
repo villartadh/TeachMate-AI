@@ -1,10 +1,10 @@
 """Independent inspection of actual emulator-generated PDF files, not model fixtures."""
-import pathlib, subprocess, re, sys, xml.etree.ElementTree as ET, json
+import pathlib, subprocess, re, sys, xml.etree.ElementTree as ET, json, unicodedata
 root=pathlib.Path(sys.argv[1])
 def run(*args):
     return subprocess.check_output(args,text=True,encoding="utf-8")
 def flat(text):
-    return " ".join(text.split())
+    return " ".join(unicodedata.normalize("NFKC",text).split())
 def load(name):
     f=root/(name+".pdf")
     assert f.read_bytes().startswith(b"%PDF-"),name
@@ -54,7 +54,7 @@ for tool in ("reviewer","rubric","lesson"):
         for value in d["plan"].values():contains(t,*(value if isinstance(value,list) else [value]))
 full=load("pagination-full");selected=load("pagination-range")
 assert len(full)>2 and len(selected)==1 and selected[0]==full[1],(full,selected)
-alltext=" ".join(re.sub(r"Page \d+ / \d+$","",page) for page in full)
+alltext=flat(" ".join(re.sub(r"Page \d+ / \d+$","",page) for page in full))
 for i in range(72):
     contains(alltext,"Section 5 unique line "+str(i)+" with words to wrap safely across the available width. MMMMMMMMMMMMMMMMMMM.")
 assert len(re.findall(r"Section 5 unique line \d+ ",alltext))==72
