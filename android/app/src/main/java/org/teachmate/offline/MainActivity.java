@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /** Native, offline manual teaching toolkit. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106;
+    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ReviewGate reviewed = new ReviewGate();
     private TeachingDraft draft = new QuizDraft();
@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
     private final EditText[] choices = new EditText[4];
     private Spinner language, answer;
     private TextView counter, status, reviewState, maximum;
-    private Button previous, next, add, remove, open, save, review, student, teacher;
+    private Button previous, next, add, remove, open, save, review, student, teacher, studentDocx, teacherDocx;
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
     private Button librarySave, libraryBrowse, libraryBackup, libraryRestore;
     private LibraryStore library;
@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
     }
     private String capitalTool() { String value=toolName(); return Character.toUpperCase(value.charAt(0))+value.substring(1); }
     private void buildWorkspace() {
-        question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null; criterionName = null; maximum = null; teacher = null;
+        question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null; criterionName = null; maximum = null; teacher = null; teacherDocx = null;
         java.util.Arrays.fill(levelFields,null); java.util.Arrays.fill(descriptorFields,null); switchTools.clear();
         java.util.Arrays.fill(choices, null);
         // Never let the platform autosave teacher content in instance-state bundles or Android backups.
@@ -199,6 +199,9 @@ public final class MainActivity extends Activity {
         review = button(content, "Review completed " + toolName(), this::reviewDraft);
         student = button(content, pairedCopies() ? "Export student text" : "Export " + toolName() + " text", () -> exportDraft(false));
         if (pairedCopies()) teacher = button(content, "Export teacher text", () -> exportDraft(true));
+        label(content, "Editable Word documents (.docx)", 17);
+        studentDocx = button(content, pairedCopies() ? "Export student Word" : "Export " + toolName() + " Word", () -> exportWord(false));
+        if (pairedCopies()) teacherDocx = button(content, "Export teacher Word", () -> exportWord(true));
         watchEdits();
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         setContentView(scroll);
@@ -371,7 +374,9 @@ public final class MainActivity extends Activity {
         review.setEnabled(!busy);
         student.setEnabled(!busy && reviewed.isReviewed());
         if (teacher != null) teacher.setEnabled(!busy && reviewed.isReviewed());
-        reviewState.setText(reviewed.isReviewed() ? "Reviewed — classroom text copies unlocked." : "Not reviewed. Complete all " + itemPlural() + ", then review.");
+        studentDocx.setEnabled(!busy && reviewed.isReviewed());
+        if (teacherDocx != null) teacherDocx.setEnabled(!busy && reviewed.isReviewed());
+        reviewState.setText(reviewed.isReviewed() ? "Reviewed — classroom exports unlocked." : "Not reviewed. Complete all " + itemPlural() + ", then review.");
         title.setEnabled(!busy);
         language.setEnabled(!busy);
         if (rubric()) {
@@ -443,7 +448,7 @@ public final class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle("Confirm teacher review?")
             .setMessage("You are responsible for checking all " + draft.itemCount()
-                + reviewDescription() + ", language and curriculum suitability. Review unlocks text copies only for this exact draft. Editing or reopening a file clears review.")
+                + reviewDescription() + ", language and curriculum suitability. Review unlocks classroom exports only for this exact draft. Editing or reopening a file clears review.")
             .setNegativeButton("Cancel", null).setPositiveButton("Confirm review", (dialog, which) -> {
                 try { capture(); reviewed.approve(draft); refreshControls(); report("Teacher review confirmed for the current draft."); }
                 catch (IllegalArgumentException invalid) { invalidateReview(); refreshControls(); report("Draft changed or invalid. Review again."); }
@@ -458,6 +463,27 @@ public final class MainActivity extends Activity {
         } catch (IllegalStateException | IllegalArgumentException invalid) {
             reviewed.invalidate(); refreshControls(); report("Complete and review the exact draft before exporting.");
         }
+    }
+    private void exportWord(boolean includeKey) {
+        capture();
+        final java.util.function.Supplier<byte[]> prepared;
+        try { prepared = reviewed.prepareDocx(draft, includeKey); }
+        catch (IllegalStateException | IllegalArgumentException invalid) {
+            reviewed.invalidate(); refreshControls(); report("Complete and review the exact draft before exporting."); return;
+        }
+        final String filename = "teachmate-" + (pairedCopies() ? (includeKey ? "teacher-" : "student-") : "") + toolName() + ".docx";
+        setBusy(true);
+        report("Preparing Word document…");
+        files.execute(() -> {
+            try {
+                byte[] docx = prepared.get();
+                runOnUiThread(() -> { if (active()) startWrite(includeKey ? TEACHER_DOCX : STUDENT_DOCX, docx, DocxExport.MIME, filename); });
+            } catch (DocxExport.InvalidXmlText invalid) {
+                runOnUiThread(() -> { if (active()) libraryResult("Word cannot represent one or more control characters. Edit the affected text and review again; current draft retained."); });
+            } catch (RuntimeException failure) {
+                runOnUiThread(() -> { if (active()) libraryResult("Word generation failed; current draft retained."); });
+            }
+        });
     }
     private void saveDraft() {
         capture();
@@ -645,7 +671,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY) return;
+        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX) return;
         if (pendingRequest != 0 && request != pendingRequest) return;
         Uri uri = data == null ? null : data.getData();
         byte[] snapshot = pendingSave;
@@ -675,6 +701,8 @@ public final class MainActivity extends Activity {
                     message = request == SAVE
                         ? "Private draft snapshot saved. Later edits are not saved automatically. Keep the file private; it includes answers."
                         : request == BACKUP_LIBRARY ? "Private library backup saved. Keep it private; it contains answers."
+                        : request == STUDENT_DOCX ? ("reviewer".equals(currentKind) ? "Reviewer Word saved." : "rubric".equals(currentKind) ? "Rubric Word saved." : "Student Word saved; no answer key appended.")
+                        : request == TEACHER_DOCX ? "Teacher Word saved; keep the answer key private."
                         : request == STUDENT ? ("reviewer".equals(currentKind) ? "Reviewer text saved." : "rubric".equals(currentKind) ? "Rubric text saved." : "Student text saved; no answer key appended.")
                         : "Teacher text saved; keep the answer key private.";
                 } catch (Exception failed) { message = "Save failed; current draft retained. The selected output may be incomplete."; }

@@ -99,6 +99,11 @@ public final class OfflineSmokeRunner extends Instrumentation {
             saveWithPicker("Export student text", "Student text saved;");
             stage = "real teacher text save";
             saveWithPicker("Export teacher text", "Teacher text saved;");
+            stage = "actual quiz Word cancellation and both exports";
+            cancelWordPicker("Export student Word");
+            saveWithPicker("Export student Word", "Student Word saved;");
+            saveWithPicker("Export teacher Word", "Teacher Word saved;");
+            expectLocked(false);
             stage = "real draft open with replacement cancellation";
             onMain(() -> field(root(), "Enter quiz title").setText("Unsaved replacement"));
             expectLocked(true);
@@ -138,7 +143,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             exerciseLibrary();
             exerciseWorksheet();
             exerciseNewTools();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -340,6 +345,9 @@ public final class OfflineSmokeRunner extends Instrumentation {
         saveWithPicker("Save private draft (.json)", "Private draft snapshot saved.");
         saveWithPicker("Export student text", "Student text saved;");
         saveWithPicker("Export teacher text", "Teacher text saved;");
+        stage = "actual worksheet Word exports";
+        saveWithPicker("Export student Word", "Student Word saved;");
+        saveWithPicker("Export teacher Word", "Teacher Word saved;");
         expectLocked(false);
         stage = "worksheet refuses quiz JSON";
         openWorksheetFile("teachmate-quiz-draft.json");
@@ -441,6 +449,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
         stage="reviewer actual local JSON/text and wrong-kind refusal";
         saveWithPicker("Save private draft (.json)","Private draft snapshot saved.");
         saveWithPicker("Export reviewer text","Reviewer text saved.");
+        stage="actual reviewer Word export";
+        saveWithPicker("Export reviewer Word","Reviewer Word saved.");
         openToolFile("reviewer","teachmate-worksheet-draft.json");
         waitStatus("Invalid or unreadable private reviewer draft;");expectLocked(false);
         onMain(() -> field(root(),"Enter reviewer title").setText("Unsaved reviewer"));expectLocked(true);
@@ -478,6 +488,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
         stage="rubric actual local JSON/text and replacement";
         saveWithPicker("Save private draft (.json)","Private draft snapshot saved.");
         saveWithPicker("Export rubric text","Rubric text saved.");
+        stage="actual rubric Word export";
+        saveWithPicker("Export rubric Word","Rubric Word saved.");
         onMain(() -> field(root(),"Enter rubric title").setText("Unsaved rubric"));
         openToolFile("rubric","teachmate-rubric-draft.json");clickAppDialog("Replace");waitStatus("Private draft reopened.");
         checkToolTitle("rubric","Synthetic rubric");expectLocked(true);
@@ -568,8 +580,11 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private void expectLocked(boolean locked) {
         onMain(() -> {
             View single = find(root(),v -> v instanceof Button && ("Export reviewer text".equals(((Button)v).getText().toString()) || "Export rubric text".equals(((Button)v).getText().toString())));
-            if(single != null) expect(single.isEnabled()!=locked,"single document review gate "+locked);
-            else expect(button(root(), "Export student text").isEnabled()!=locked && button(root(), "Export teacher text").isEnabled()!=locked,"paired review gate "+locked);
+            if(single != null) {
+                String name=((Button)single).getText().toString().replace(" text"," Word");
+                expect(single.isEnabled()!=locked && button(root(),name).isEnabled()!=locked,"single text and Word review gate "+locked);
+            } else expect(button(root(), "Export student text").isEnabled()!=locked && button(root(), "Export teacher text").isEnabled()!=locked
+                && button(root(), "Export student Word").isEnabled()!=locked && button(root(), "Export teacher Word").isEnabled()!=locked,"paired text and Word review gate "+locked);
         });
     }
     private boolean statusStarts(String prefix) {
@@ -585,6 +600,15 @@ public final class OfflineSmokeRunner extends Instrumentation {
             SystemClock.sleep(150);
         }
         throw new AssertionError("Expected app status: " + prefix);
+    }
+    private void cancelWordPicker(String name) {
+        tapApp(name);
+        waitNode(true,n -> true,"Word document picker");
+        for(int i=0;i<3 && !statusStarts("File operation cancelled;");i++){
+            expect(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK),"Word picker back");
+            SystemClock.sleep(400);
+        }
+        waitStatus("File operation cancelled;");expectLocked(false);
     }
     private void saveWithPicker(String appButton, String expectedStatus) {
         onMain(() -> button(root(), appButton).performClick());

@@ -36,12 +36,13 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/teachmate-android-classes"
           mkdir -p "$classes"
-          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/{TeachingDraft,QuizDraft,QuizReview,WorksheetDraft,WorksheetReview,ReviewerDraft,ReviewerReview,RubricDraft,RubricReview,ReviewGate,DraftLibrary,LibraryStore}.java android/tests/{QuizDraftContract,QuizReviewContract,DraftLibraryContract,WorksheetContract,ToolkitContract}.java
+          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/{TeachingDraft,QuizDraft,QuizReview,WorksheetDraft,WorksheetReview,ReviewerDraft,ReviewerReview,RubricDraft,RubricReview,ReviewGate,DraftLibrary,LibraryStore,DocxExport}.java android/tests/{QuizDraftContract,QuizReviewContract,DraftLibraryContract,WorksheetContract,ToolkitContract,DocxContract}.java
           java -cp "$classes" org.teachmate.offline.QuizDraftContract
           java -cp "$classes" org.teachmate.offline.QuizReviewContract
           java -cp "$classes" org.teachmate.offline.DraftLibraryContract
           java -cp "$classes" org.teachmate.offline.WorksheetContract
           java -cp "$classes" org.teachmate.offline.ToolkitContract
+          java -cp "$classes" org.teachmate.offline.DocxContract "$RUNNER_TEMP/teachmate-word-fixtures"
           node --experimental-strip-types android/tests/desktop-interop.mjs "$classes"
           node --experimental-strip-types android/tests/desktop-review-interop.mjs "$classes"
           node --experimental-strip-types android/tests/desktop-worksheet-interop.mjs "$classes"
@@ -89,6 +90,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: TeachMate-Android-debug-${{ github.sha }}
@@ -141,7 +143,7 @@ jobs:
           timeout 900 adb shell am instrument -w -r org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-smoke.txt"
           grep -F "TEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF" "$RUNNER_TEMP/android-smoke.txt"
           if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-smoke.txt"; then exit 1; fi
-          grep -F "native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore" "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation" "$RUNNER_TEMP/android-smoke.txt"
       - name: Verify on-device library across an actual process restart
         shell: bash
         run: |
@@ -158,7 +160,7 @@ jobs:
           set -euo pipefail
           target="$RUNNER_TEMP/teachmate-picker-files"
           mkdir -p "$target"
-          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt teachmate-private-library.tmlib teachmate-worksheet-draft.json teachmate-student-worksheet.txt teachmate-teacher-worksheet.txt teachmate-private-library-v2.tmlib teachmate-reviewer-draft.json teachmate-reviewer.txt teachmate-rubric-draft.json teachmate-rubric.txt teachmate-private-library-v3.tmlib; do
+          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt teachmate-private-library.tmlib teachmate-worksheet-draft.json teachmate-student-worksheet.txt teachmate-teacher-worksheet.txt teachmate-private-library-v2.tmlib teachmate-reviewer-draft.json teachmate-reviewer.txt teachmate-rubric-draft.json teachmate-rubric.txt teachmate-private-library-v3.tmlib teachmate-student-quiz.docx teachmate-teacher-quiz.docx teachmate-student-worksheet.docx teachmate-teacher-worksheet.docx teachmate-reviewer.docx teachmate-rubric.docx; do
             adb pull "/sdcard/Download/$name" "$target/$name"
           done
           adb exec-out run-as org.teachmate.offline cat no_backup/teachmate-library-v1.tmlib > "$target/private-library-after-restart.tmlib"
@@ -244,6 +246,7 @@ jobs:
           print("PASS exact v1/v2 compatibility, actual four-tool exports, mixed v3 private library after restart; answer isolation")
           for p in sorted(root.iterdir()): print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
           PY
+          python3 android/tests/verify-docx.py "$target"
       - name: Capture final synthetic emulator screenshot
         if: always()
         shell: bash

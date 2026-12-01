@@ -24,6 +24,16 @@ public class ReviewGate {
         invalidate();
         return false;
     }
+    /** Freeze the explicitly authorized private bytes before handing generation to the file worker. */
+    public java.util.function.Supplier<byte[]> prepareDocx(TeachingDraft draft, boolean teacher) {
+        if (!authorized(draft) || draft.reviewProblem() != null)
+            throw new IllegalStateException("Review required");
+        final byte[] snapshot = approved.clone();
+        return () -> DocxExport.generate(TeachingDraft.decode(snapshot), teacher);
+    }
+    public byte[] exportDocx(TeachingDraft draft, boolean teacher) {
+        return prepareDocx(draft, teacher).get();
+    }
     public byte[] export(TeachingDraft draft, boolean teacher) {
         if (!authorized(draft) || draft.reviewProblem() != null)
             throw new IllegalStateException("Review required");

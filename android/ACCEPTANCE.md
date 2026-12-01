@@ -29,3 +29,6 @@ Physical-device acceptance, Gradle/Android lint (SDK-only hosted gate does not r
 ## Alpha.5 extension (NOT RUN on physical devices)
 - Switch to reviewer and rubric; verify overview/concepts, fixed rubric levels and 2–8 criteria, scrolling, large font, screen reader and orientation on authorized test devices.
 - Review incomplete/duplicate fields, confirm review, export single text documents, edit to relock, save/reopen private JSON and v3 backup; confirm earlier v1/v2 backups still restore. Confirm cross-tool reopen resets review and leaves current editor unchanged on cancellation. Verify no personal student data or network needed.
+
+## Alpha.6 Word export extension (NOT RUN on physical devices)
+- Confirm all four writers open their Word documents in an authorized local Word-capable app. Test both languages, long wrapped rubric descriptors and multiple pages with repeated headings; inspect print layout. Teacher keys are separate pages; check student packages contain no marking or expected answers. Cancel Word picker and verify review retained; edit/reopen and verify text and Word buttons relock. Verify no network or new permission and no private content sent to another provider without user action.
