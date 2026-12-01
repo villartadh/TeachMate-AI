@@ -1,0 +1,20 @@
+# TeachMate AI Engineering Report
+## Introduction
+Alpha.22 extends the local-first teacher workspace with private draft recovery and a mobile-browser foundation while preserving the schema-1 Lesson Library and backup format. The engineering candidate is not a promoted release. Native Android development is separate from this runtime.
+## Methods
+Exact-source GitHub engineering run 46546607481 verified source 68fb0703447803630d5ae919381469fb0da1c45e and tree 4be1634a204f5e7f8db4b228879ee1ccc14c770a. Linux job 142298889047 and Windows job 142300076660 passed. Tests used synthetic content, mock providers, isolated Redis and actual Chromium.
+Both published portable archives were independently downloaded and checked against the service digests, inner SHA-256 sidecars, archive CRCs, exact safe inventory, per-file hashes and sizes, version and clean source identity. Embedded manifest/icon assets were decoded independently.
+## Results
+143 Node regression tests, 4 Redis integrations and 14 runtime Python contracts passed; reported production audit vulnerabilities: zero. Typecheck, lint, build, relocated HTTP/browser acceptance, native Chromium reload cancellation, offline draft-file recovery, replacement refusal, touch navigation, viewport, manifest and decoded icons, same-candidate recovery and Alpha.11 rollback passed.
+Linux artifact 15439485247 contained 1,461 inventoried files; Windows artifact 15439242231 contained 1,691. Their checksums and inventories passed. Both artifacts expire 15 December 2026 UTC.
+[[PAGE]]
+## Discussion
+Explicit private JSON recovery reduces loss of incomplete teacher work without automated browser persistence or network provider calls. Recovery accepts unfinished content but never imports review authorization. Files may contain answers and must remain private. Browser launch metadata prepares mobile use; it does not establish installed PWA, service-worker offline navigation or native APK acceptance.
+Physical Windows operation, native Microsoft Word layout, classroom suitability, live-provider billing and production security remain unverified. Baseline main remains 8d07ba3703d4ef7dcb942f57d36e2cb189dec51d. No production promotion or live paid calls occurred.
+## Independent archive record
+Linux inner ZIP SHA-256: ef610a5732653b464676395f3e3b21abe9584e097cbebe4ed49a2916822a6038
+Windows inner ZIP SHA-256: 26f0e9ba31641806926c586cce5b773842db0c4fb20b57b4b0c9de23fe52b550
+The standalone handoff is pending provenance, archive checks and document review. Preserve the verified Alpha.20 handoff until that gate is complete.
+## References
+Engineering: https://github.com/villartadh/TeachMate-AI/actions/runs/46546607481
+Source: https://github.com/villartadh/TeachMate-AI/commit/68fb0703447803630d5ae919381469fb0da1c45e
