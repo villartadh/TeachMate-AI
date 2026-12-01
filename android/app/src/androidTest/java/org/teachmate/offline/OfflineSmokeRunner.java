@@ -150,7 +150,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             testPageRange();
             exerciseTemplates();
             exerciseSources();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels, offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock, teacher source extraction for five tools, five actual private source saves, source answer isolation and review\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            exerciseDeviceCheck();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels, offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock, teacher source extraction for five tools, five actual private source saves, source answer isolation and review, device profile and actual bounded CPU baseline, local GGUF header/digest match/mismatch/refusal, real explicit diagnostic report save and draft review retained\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -926,6 +927,79 @@ public final class OfflineSmokeRunner extends Instrumentation {
         });
         tapApp("Review completed lesson");clickAppDialog("OK");waitStatus("Learning Competency:");expectLocked(true);
         saveNamedTemplate("source-lesson.json");
+    }
+    private static final String FIXTURE_HASH="c400cca8e38f51da4db6179d82150b54b7a531ca9f67f21b8527a1b7ca35dee1";
+    private void deviceTo(Predicate<AccessibilityNodeInfo> wanted,String description){
+        // Search through the actual device-check ScrollView, in either direction.
+        for(int direction:new int[]{AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD}){
+            for(int i=0;i<8;i++){
+                AccessibilityNodeInfo active=ui.getRootInActiveWindow();
+                if(active!=null&&"org.teachmate.offline".equals(String.valueOf(active.getPackageName()))){
+                    if(findNode(active,wanted)!=null)return;
+                    AccessibilityNodeInfo scroll=findNode(active,n->n.isScrollable()&&"android.widget.ScrollView".equals(String.valueOf(n.getClassName())));
+                    if(scroll==null||!scroll.performAction(direction))break;
+                }
+                SystemClock.sleep(350);
+            }
+        }
+        waitNode(false,wanted,description);
+    }
+    private void deviceTap(String label){
+        deviceTo(n->label(n,label),label);clickAppDialog(label);
+    }
+    private void deviceSha(String value){
+        Predicate<AccessibilityNodeInfo> wanted=n->n.isEditable()&&"Expected SHA-256 (64 hex characters)".equals(String.valueOf(n.getHintText()));
+        deviceTo(wanted,"expected checksum field");putText(false,wanted,value,"expected checksum");
+    }
+    private void deviceStatus(String prefix){
+        Predicate<AccessibilityNodeInfo> wanted=n->n.getText()!=null&&n.getText().toString().startsWith(prefix);
+        // Status is near the top of the scroll. Wait for the actual asynchronous result.
+        deviceTo(n->label(n,"Return to teaching tools"),"device operation status region");
+        waitNode(false,wanted,prefix);
+    }
+    private void saveDeviceReport(String filename){
+        deviceTap("Save device evidence (.json)");selectDownloads();
+        if(!filename.equals("teachmate-device-evidence.json")){
+            putText(true,n->label(n,"teachmate-device-evidence.json")||label(n,"teachmate-device-evidence"),filename,"device evidence filename");
+        }
+        clickReady(true,n->label(n,"Save")&&idEnds(n,":id/button1"),"save device evidence");
+        deviceStatus("Device evidence saved.");
+    }
+    private void exerciseDeviceCheck()throws Exception{
+        stage="device evidence isolated from reviewed teaching draft";
+        resumeSnapshot(rowLabel(7,"Synthetic test quiz"));review(true);expectLocked(false);
+        tapApp("Offline AI device check");waitNode(false,n->label(n,"Return to teaching tools"),"device diagnostic screen");
+        deviceTo(n->n.getText()!=null&&n.getText().toString().contains("Android API 35")&&n.getText().toString().contains("x86_64"),"actual API and architecture profile");
+        captureScreen("teachmate-device-profile.png");
+        stage="actual bounded CPU baseline";
+        deviceTap("Run short CPU baseline");deviceStatus("CPU baseline complete;");
+        deviceTo(n->n.getText()!=null&&n.getText().toString().contains("Checksum: 1496776665"),"measured deterministic CPU baseline");
+        stage="real model intake picker cancel and unsupported header";
+        deviceSha(FIXTURE_HASH);deviceTap("Inspect local GGUF candidate");
+        waitNode(true,n->true,"candidate picker");
+        for(int i=0;i<3;i++){
+            AccessibilityNodeInfo active=ui.getRootInActiveWindow();
+            if(active==null||!String.valueOf(active.getPackageName()).contains("documentsui"))break;
+            expect(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK),"candidate picker back");
+            SystemClock.sleep(900);
+        }
+        deviceStatus("Device evidence file operation cancelled.");
+        deviceTap("Inspect local GGUF candidate");selectDownloads();clickLocalFile("teachmate-student-quiz.txt");
+        deviceStatus("Candidate check stopped, unsupported or unreadable;");
+        stage="real local GGUF input and mismatched digest report";
+        deviceSha("0000000000000000000000000000000000000000000000000000000000000000");
+        deviceTap("Inspect local GGUF candidate");selectDownloads();clickLocalFile("synthetic-model-header.gguf");
+        deviceStatus("Candidate digest mismatch;");
+        saveDeviceReport("teachmate-device-mismatch.json");
+        stage="real local GGUF digest match and actual report save";
+        deviceSha(FIXTURE_HASH);deviceTap("Inspect local GGUF candidate");selectDownloads();clickLocalFile("synthetic-model-header.gguf");
+        deviceStatus("Candidate digest matched;");
+        deviceTo(n->n.getText()!=null&&n.getText().toString().startsWith("Digest matched supplied SHA-256."),"model result with no runtime claim");
+        waitForIdleSync();SystemClock.sleep(400);captureScreen("teachmate-device-candidate.png");
+        saveDeviceReport("teachmate-device-evidence.json");
+        deviceTap("Return to teaching tools");
+        waitNode(false,n->label(n,"Draft from teacher source"),"return to previous teaching workspace");
+        checkTitle("Synthetic test quiz");expectLocked(false);
     }
     private void verifyRestart() {
         stage = "new process persistent mixed on-device library";

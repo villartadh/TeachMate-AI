@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private PdfPreviewDialog preview;
     private final java.util.List<Button> sectionButtons = new java.util.ArrayList<>();
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
-    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, template, sourceDraft;
+    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, template, sourceDraft, deviceCheck;
     private LibraryStore library;
     private byte[] pendingSave;
     private int pendingRequest;
@@ -134,6 +134,7 @@ public final class MainActivity extends Activity {
         }
         template=button(content,"Start offline template",this::openTemplate);
         sourceDraft=button(content,"Draft from teacher source",this::openSourceDraft);
+        deviceCheck=button(content,"Offline AI device check",()->{capture();startActivity(new Intent(this,DeviceCheckActivity.class));});
         TextView editorAnchor=label(content, capitalTool() + " title", 16);
         markHeading(editorAnchor);
         title = field(content, "Enter " + toolName() + " title", 1, lesson() ? LessonDraft.CONTEXT_MAX : rubric() ? RubricDraft.TITLE_MAX : QuizDraft.MAX_TEXT);
@@ -608,7 +609,7 @@ public final class MainActivity extends Activity {
         for (Button tool : switchTools) tool.setEnabled(!busy);
         for(Button shortcut:sectionButtons)shortcut.setEnabled(!busy);
         jump.setEnabled(!busy);
-        template.setEnabled(!busy); sourceDraft.setEnabled(!busy);
+        template.setEnabled(!busy); sourceDraft.setEnabled(!busy); deviceCheck.setEnabled(!busy);
         previous.setEnabled(!busy && index > 0);
         next.setEnabled(!busy && index + 1 < draft.itemCount());
         add.setEnabled(!busy && draft.itemCount() < draft.maxItems());
