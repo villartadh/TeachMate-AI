@@ -46,7 +46,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             ui.setServiceInfo(info);
             if (restartPhase) {
                 verifyRestart();
-                result.putString("stream", "\nTEACHMATE_ANDROID_RESTART_PASS: new process, private library persists, incomplete and complete snapshots recover, review reset\n");
+                result.putString("stream", "\nTEACHMATE_ANDROID_RESTART_PASS: new process, private mixed library persists, incomplete and complete quiz and worksheet snapshots recover, review reset\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }
@@ -136,7 +136,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             waitStatus("File operation cancelled;");
             expectLocked(false);
             exerciseLibrary();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            exerciseWorksheet();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -154,7 +155,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private void restoreWithPicker(String file) {
         tapApp("Restore private library");
         selectDownloads();
-        click(waitNode(true, n -> label(n, file), "local library backup " + file));
+        clickLocalFile(file);
     }
     private void checkTitle(String expected) {
         onMain(() -> expect(field(root(), "Enter quiz title").getText().toString().equals(expected), "expected editor title: " + expected));
@@ -244,30 +245,185 @@ public final class OfflineSmokeRunner extends Instrumentation {
             expect(answerSpinner().getSelectedItemPosition() == 0, "unselected answer retained");
         });
     }
+    private static String worksheetLabel(int index, String title) { return index + ". " + title + " · 2 activities · Filipino"; }
+    private void checkWorksheetTitle(String expected) {
+        onMain(() -> expect(field(root(), "Enter worksheet title").getText().toString().equals(expected), "expected worksheet title: " + expected));
+    }
+    private void worksheetReview(boolean confirm) {
+        tapApp("Review completed worksheet");
+        clickAppDialog(confirm ? "Confirm review" : "Cancel");
+        if (confirm) waitStatus("Teacher review confirmed");
+    }
+    private void openWorksheetFile(String file) {
+        tapApp("Open private worksheet draft");
+        selectDownloads();
+        clickLocalFile(file);
+    }
+    private void resumeSnapshot(String label) {
+        selectSnapshot(label);
+        clickAppDialog("Open snapshot");
+        clickAppDialog("Replace");
+        waitStatus("Private library snapshot reopened.");
+        expectLocked(true);
+    }
+    private void exerciseWorksheet() {
+        stage = "cancel workspace switch";
+        tapApp("Open worksheet maker");
+        clickAppDialog("Cancel");
+        checkTitle("Unfinished synthetic draft");
+        stage = "open native worksheet editor";
+        tapApp("Open worksheet maker");
+        clickAppDialog("Switch");
+        waitStatus("Blank worksheet ready.");
+        checkWorksheetTitle("");
+        expectLocked(true);
+        tapApp("Review completed worksheet");
+        clickAppDialog("OK");
+        waitStatus("Enter a worksheet title.");
+        stage = "worksheet activity navigation and duplicate review rejection";
+        onMain(() -> {
+            View root = root();
+            field(root, "Enter worksheet title").setText("Synthetic worksheet");
+            field(root, "Enter worksheet instructions").setText("Sagutin ang bawat gawain.");
+            Spinner language = (Spinner)find(root, v -> v instanceof Spinner && ((Spinner)v).getCount() == 2);
+            language.setSelection(1);
+            field(root, "Enter activity text").setText("First synthetic activity");
+            field(root, "Enter expected answer").setText("Private synthetic answer one");
+            button(root, "Add activity").performClick();
+            expect(text(root, "Activity 2 of 2") != null, "worksheet add");
+            field(root, "Enter activity text").setText("First synthetic activity");
+            field(root, "Enter expected answer").setText("Private synthetic answer two");
+            button(root, "Previous").performClick();
+            expect(field(root, "Enter expected answer").getText().toString().equals("Private synthetic answer one"), "worksheet first answer retained");
+            expect(field(root, "Enter worksheet instructions").getText().toString().equals("Sagutin ang bawat gawain."), "instructions retained");
+            button(root, "Next").performClick();
+            expect(field(root, "Enter expected answer").getText().toString().equals("Private synthetic answer two"), "second worksheet answer retained");
+        });
+        tapApp("Review completed worksheet");
+        clickAppDialog("OK");
+        waitStatus("Activity 2:");
+        onMain(() -> field(root(), "Enter activity text").setText("Second synthetic activity"));
+        stage = "worksheet activity deletion cancellation and confirmation";
+        tapApp("Add activity");
+        tapApp("Delete activity");
+        clickAppDialog("Cancel");
+        onMain(() -> expect(text(root(), "Activity 3 of 3") != null, "cancelled worksheet delete"));
+        tapApp("Delete activity");
+        clickAppDialog("Delete");
+        onMain(() -> {
+            expect(text(root(), "Activity 2 of 2") != null, "confirmed worksheet delete");
+            expect(field(root(), "Enter activity text").getText().toString().equals("Second synthetic activity"), "previous worksheet item retained");
+        });
+        worksheetReview(false);
+        expectLocked(true);
+        worksheetReview(true);
+        expectLocked(false);
+        onMain(() -> field(root(), "Enter worksheet instructions").setText("Edited instructions"));
+        expectLocked(true);
+        onMain(() -> field(root(), "Enter worksheet instructions").setText("Sagutin ang bawat gawain."));
+        expectLocked(true);
+        worksheetReview(true);
+        stage = "actual worksheet draft and student/teacher exports";
+        saveWithPicker("Save private draft (.json)", "Private draft snapshot saved.");
+        saveWithPicker("Export student text", "Student text saved;");
+        saveWithPicker("Export teacher text", "Teacher text saved;");
+        expectLocked(false);
+        stage = "worksheet refuses quiz JSON";
+        openWorksheetFile("teachmate-quiz-draft.json");
+        waitStatus("Invalid or unreadable private worksheet draft;");
+        expectLocked(false);
+        checkWorksheetTitle("Synthetic worksheet");
+        stage = "worksheet actual reopen cancel and confirm";
+        onMain(() -> field(root(), "Enter worksheet title").setText("Unsaved worksheet"));
+        expectLocked(true);
+        openWorksheetFile("teachmate-worksheet-draft.json");
+        clickAppDialog("Cancel");
+        waitStatus("Import cancelled;");
+        checkWorksheetTitle("Unsaved worksheet");
+        openWorksheetFile("teachmate-worksheet-draft.json");
+        clickAppDialog("Replace");
+        waitStatus("Private draft reopened.");
+        expectLocked(true);
+        checkWorksheetTitle("Synthetic worksheet");
+        onMain(() -> {
+            expect(field(root(), "Enter activity text").getText().toString().equals("First synthetic activity"), "reopened activity");
+            expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer one"), "reopened worksheet answer");
+            button(root(), "Next").performClick();
+            expect(field(root(), "Enter activity text").getText().toString().equals("Second synthetic activity"), "reopened second activity");
+            expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer two"), "reopened second answer");
+        });
+        worksheetReview(true);
+        stage = "save complete worksheet in mixed library";
+        tapApp("Save to private library");
+        waitStatus("Private library snapshot saved (3 of 30).");
+        expectLocked(false);
+        stage = "save incomplete worksheet in mixed library";
+        onMain(() -> {
+            field(root(), "Enter worksheet title").setText("Unfinished worksheet");
+            field(root(), "Enter activity text").setText("");
+            field(root(), "Enter expected answer").setText("");
+        });
+        expectLocked(true);
+        tapApp("Save to private library");
+        waitStatus("Private library snapshot saved (4 of 30).");
+        stage = "actual v2 mixed backup";
+        saveWithPicker("Backup private library", "Private library backup saved.");
+        stage = "actual backwards compatible v1 library restore";
+        restoreWithPicker("teachmate-private-library.tmlib");
+        clickAppDialog("Restore library");
+        waitStatus("Private library restored (2 snapshots);");
+        checkWorksheetTitle("Unfinished worksheet");
+        selectSnapshot(rowLabel(1, "Unfinished synthetic draft"));
+        clickAppDialog("Cancel");
+        waitStatus("Library browsing cancelled;");
+        stage = "actual mixed v2 library restore";
+        restoreWithPicker("teachmate-private-library-v2.tmlib");
+        clickAppDialog("Restore library");
+        waitStatus("Private library restored (4 snapshots);");
+        checkWorksheetTitle("Unfinished worksheet");
+        stage = "cross-tool library replacement cancellation and confirmation";
+        selectSnapshot(rowLabel(4, "Synthetic test quiz"));
+        clickAppDialog("Open snapshot");
+        clickAppDialog("Cancel");
+        waitStatus("Library open cancelled;");
+        checkWorksheetTitle("Unfinished worksheet");
+        resumeSnapshot(rowLabel(4, "Synthetic test quiz"));
+        checkTitle("Synthetic test quiz");
+        resumeSnapshot(worksheetLabel(2,"Synthetic worksheet"));
+        checkWorksheetTitle("Synthetic worksheet");
+        onMain(() -> expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer one"), "cross tool worksheet reopened"));
+    }
     private void verifyRestart() {
-        stage = "new process persistent on-device library";
+        stage = "new process persistent mixed on-device library";
         checkTitle("");
         expectLocked(true);
-        selectSnapshot(rowLabel(1, "Unfinished synthetic draft"));
-        clickAppDialog("Open snapshot");
-        clickAppDialog("Replace");
-        waitStatus("Private library snapshot reopened.");
+        resumeSnapshot(rowLabel(3, "Unfinished synthetic draft"));
         checkTitle("Unfinished synthetic draft");
-        expectLocked(true);
         onMain(() -> {
             button(root(), "Next").performClick();
-            expect(field(root(), "Enter a question").getText().toString().isEmpty(), "incomplete snapshot after restart");
+            expect(field(root(), "Enter a question").getText().toString().isEmpty(), "incomplete quiz after restart");
         });
-        selectSnapshot(rowLabel(2, "Synthetic test quiz"));
-        clickAppDialog("Open snapshot");
-        clickAppDialog("Replace");
-        waitStatus("Private library snapshot reopened.");
+        resumeSnapshot(rowLabel(4, "Synthetic test quiz"));
         checkTitle("Synthetic test quiz");
-        expectLocked(true);
         onMain(() -> {
             expect(answerSpinner().getSelectedItemPosition() == 2, "first answer persisted");
             button(root(), "Next").performClick();
             expect(answerSpinner().getSelectedItemPosition() == 4, "second answer persisted");
+        });
+        resumeSnapshot(worksheetLabel(1,"Unfinished worksheet"));
+        checkWorksheetTitle("Unfinished worksheet");
+        onMain(() -> {
+            button(root(), "Next").performClick();
+            expect(field(root(), "Enter activity text").getText().toString().isEmpty(), "incomplete worksheet after restart");
+            expect(field(root(), "Enter expected answer").getText().toString().isEmpty(), "incomplete expected answer after restart");
+        });
+        resumeSnapshot(worksheetLabel(2,"Synthetic worksheet"));
+        checkWorksheetTitle("Synthetic worksheet");
+        onMain(() -> {
+            expect(field(root(), "Enter worksheet instructions").getText().toString().equals("Sagutin ang bawat gawain."), "worksheet instructions persisted");
+            expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer one"), "worksheet first answer persisted");
+            button(root(), "Next").performClick();
+            expect(field(root(), "Enter expected answer").getText().toString().equals("Private synthetic answer two"), "worksheet second answer persisted");
         });
     }
     private void onMain(Runnable action) {
@@ -319,7 +475,27 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private void openWithPicker(String file) {
         onMain(() -> button(root(), "Open private quiz draft").performClick());
         selectDownloads();
-        click(waitNode(true, n -> label(n, file), "local file " + file));
+        clickLocalFile(file);
+    }
+    private void clickLocalFile(String file) {
+        // The larger mixed-tool fixture set may exceed the viewport. Search the actual
+        // accessibility grid, scrolling only when a real visible target is absent.
+        long deadline = SystemClock.elapsedRealtime() + TIMEOUT;
+        boolean scrollingForward = false;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            if (root != null && String.valueOf(root.getPackageName()).contains("documentsui")) {
+                AccessibilityNodeInfo target = findNode(root, n -> label(n,file) && hasClickableAncestor(n));
+                if (target != null) { click(target); return; }
+                AccessibilityNodeInfo grid = findNode(root, n -> idEnds(n, ":id/dir_list"));
+                if (grid != null && grid.isScrollable()) {
+                    int direction = scrollingForward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
+                    if (!grid.performAction(direction)) scrollingForward = true;
+                }
+            }
+            SystemClock.sleep(400);
+        }
+        throw new AssertionError("Missing local file " + file);
     }
     private void selectDownloads() {
         // DocumentsUI's window may be visible before its toolbar is populated.

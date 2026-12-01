@@ -36,7 +36,7 @@ public final class LibraryStore {
         catch (IllegalArgumentException corrupt) { return new Current(null, revision); }
     }
     /** A normal save must not overwrite corrupt data or silently discard previous snapshots. */
-    public DraftLibrary append(QuizDraft draft) throws IOException {
+    public DraftLibrary append(TeachingDraft draft) throws IOException {
         synchronized (LibraryStore.class) {
             Current current = read();
             if (current.corrupt()) throw new IOException("Private library is corrupt");

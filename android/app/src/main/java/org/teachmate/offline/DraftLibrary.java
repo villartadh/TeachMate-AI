@@ -21,38 +21,41 @@ public final class DraftLibrary {
     public static final int MAX_ENTRIES = 30;
     public static final int MAX_PAYLOAD = 8 * 1024 * 1024;
     private static final byte[] MAGIC = "TEACHMATE-LIBRARY".getBytes(StandardCharsets.US_ASCII);
-    private static final int VERSION = 1, DIGEST = 32;
+    private static final int QUIZ_VERSION = 1, MIXED_VERSION = 2, DIGEST = 32;
     private static final int HEADER = MAGIC.length + 8;
     public static final int MAX_BYTES = HEADER + MAX_ENTRIES * 4 + MAX_PAYLOAD + DIGEST;
     private final List<byte[]> entries;
-    private final int payloadBytes;
+    private final int payloadBytes, worksheetCount;
 
-    public DraftLibrary() { this(Collections.emptyList(), 0); }
-    private DraftLibrary(List<byte[]> entries, int payloadBytes) {
+    public DraftLibrary() { this(Collections.emptyList(), 0, 0); }
+    private DraftLibrary(List<byte[]> entries, int payloadBytes, int worksheetCount) {
         this.entries = Collections.unmodifiableList(entries);
         this.payloadBytes = payloadBytes;
+        this.worksheetCount = worksheetCount;
     }
     public int size() { return entries.size(); }
+    public int formatVersion() { return worksheetCount == 0 ? QUIZ_VERSION : MIXED_VERSION; }
     public int payloadBytes() { return payloadBytes; }
 
     /** Decode anew on every open, so approval cannot be inherited from any previous draft. */
     public QuizDraft open(int position) { return QuizDraft.decode(entries.get(position)); }
-    public DraftLibrary append(QuizDraft draft) {
+    public TeachingDraft openDraft(int position) { return TeachingDraft.decode(entries.get(position)); }
+    public DraftLibrary append(TeachingDraft draft) {
         byte[] bytes = draft.encode();
         if (size() >= MAX_ENTRIES || bytes.length > MAX_PAYLOAD - payloadBytes)
             throw new IllegalArgumentException("Private library capacity reached");
         List<byte[]> next = new ArrayList<>(entries);
         next.add(0, bytes);
-        return new DraftLibrary(next, payloadBytes + bytes.length);
+        return new DraftLibrary(next, payloadBytes + bytes.length, worksheetCount + ("worksheet".equals(draft.kind()) ? 1 : 0));
     }
     public DraftLibrary remove(int position) {
         List<byte[]> next = new ArrayList<>(entries);
         int removed = next.remove(position).length;
-        return new DraftLibrary(next, payloadBytes - removed);
+        return new DraftLibrary(next, payloadBytes - removed, worksheetCount - ("worksheet".equals(openDraft(position).kind()) ? 1 : 0));
     }
     public byte[] encode() {
         ByteBuffer out = ByteBuffer.allocate(HEADER + size() * 4 + payloadBytes + DIGEST);
-        out.put(MAGIC).putInt(VERSION).putInt(size());
+        out.put(MAGIC).putInt(formatVersion()).putInt(size());
         for (byte[] entry : entries) out.putInt(entry.length).put(entry);
         byte[] bytes = out.array();
         out.put(sha256(bytes, bytes.length - DIGEST));
@@ -64,23 +67,26 @@ public final class DraftLibrary {
         require(MessageDigest.isEqual(sha256(bytes, end), Arrays.copyOfRange(bytes, end, bytes.length)));
         ByteBuffer in = ByteBuffer.wrap(bytes, 0, end);
         for (byte value : MAGIC) require(in.get() == value);
-        require(in.getInt() == VERSION);
+        int version = in.getInt();
+        require(version == QUIZ_VERSION || version == MIXED_VERSION);
         int count = in.getInt();
         require(count >= 0 && count <= MAX_ENTRIES);
         List<byte[]> entries = new ArrayList<>();
-        int payload = 0;
+        int payload = 0, worksheets = 0;
         for (int i = 0; i < count; i++) {
             require(in.remaining() >= 4);
             int length = in.getInt();
             require(length > 0 && length <= QuizDraft.MAX_BYTES && length <= MAX_PAYLOAD - payload && length <= in.remaining());
             byte[] entry = new byte[length];
             in.get(entry);
-            QuizDraft.decode(entry); // strict schema, no metadata or review state
+            TeachingDraft draft = TeachingDraft.decode(entry); // strict schema, no review state
+            if ("worksheet".equals(draft.kind())) worksheets++;
             entries.add(entry);
             payload += length;
         }
         require(!in.hasRemaining());
-        return new DraftLibrary(entries, payload);
+        require(version == (worksheets == 0 ? QUIZ_VERSION : MIXED_VERSION));
+        return new DraftLibrary(entries, payload, worksheets);
     }
     public static byte[] readBounded(InputStream source) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();

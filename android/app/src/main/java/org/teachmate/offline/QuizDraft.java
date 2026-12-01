@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /** Bounded, offline schema-1 assessment interchange. No review authorization is serialized. */
-public final class QuizDraft {
+public final class QuizDraft implements TeachingDraft {
     public static final int MAX_BYTES = 8 * 1024 * 1024, MAX_TEXT = 4000, MAX_ITEMS = 50;
     public String title = "", language = "English";
     public final List<Item> items = new ArrayList<>();
@@ -37,7 +37,19 @@ public final class QuizDraft {
         return out.toByteArray();
     }
 
-    public static QuizDraft decode(byte[] bytes) {
+    @Override public String kind() { return "assessment"; }
+    @Override public String getTitle() { return title; }
+    @Override public void setTitle(String value) { title = value; }
+    @Override public String getLanguage() { return language; }
+    @Override public void setLanguage(String value) { language = value; }
+    @Override public int itemCount() { return items.size(); }
+    @Override public void addBlankItem() { items.add(new Item()); }
+    @Override public void removeItem(int position) { items.remove(position); }
+    @Override public String reviewProblem() { return QuizReview.problem(this); }
+    @Override public String classroomText(boolean teacher) { return QuizReview.assessmentText(this, teacher); }
+
+    public static QuizDraft decode(byte[] bytes) { return fromEnvelope(parseEnvelope(bytes)); }
+    static Map<?, ?> parseEnvelope(byte[] bytes) {
         require(bytes != null && bytes.length <= MAX_BYTES);
         final String input;
         try {
@@ -46,9 +58,14 @@ public final class QuizDraft {
         } catch (CharacterCodingException e) { throw invalid(); }
         Object raw = new Parser(input).parse();
         Map<?, ?> envelope = object(raw, "schemaVersion", "kind", "language", "draft");
-        require(number(envelope.get("schemaVersion")) == 1 && "assessment".equals(envelope.get("kind")));
+        require(number(envelope.get("schemaVersion")) == 1);
         String language = checkedText(envelope.get("language"));
         require("English".equals(language) || "Filipino".equals(language));
+        return envelope;
+    }
+    static QuizDraft fromEnvelope(Map<?, ?> envelope) {
+        require("assessment".equals(envelope.get("kind")));
+        String language = checkedText(envelope.get("language"));
         Map<?, ?> draft = object(envelope.get("draft"), "title", "items");
         QuizDraft result = new QuizDraft();
         result.title = checkedText(draft.get("title"));
@@ -95,15 +112,15 @@ public final class QuizDraft {
     }
 
     private static IllegalArgumentException invalid() { return new IllegalArgumentException("Invalid assessment draft"); }
-    private static void require(boolean ok) { if (!ok) throw invalid(); }
-    private static Map<?, ?> object(Object raw, String... keys) {
+    static void require(boolean ok) { if (!ok) throw invalid(); }
+    static Map<?, ?> object(Object raw, String... keys) {
         require(raw instanceof Map);
         Map<?, ?> value = (Map<?, ?>) raw;
         require(value.size() == keys.length);
         for (String key : keys) require(value.containsKey(key));
         return value;
     }
-    private static List<?> array(Object raw, int min, int max) {
+    static List<?> array(Object raw, int min, int max) {
         require(raw instanceof List);
         List<?> value = (List<?>) raw;
         require(value.size() >= min && value.size() <= max);
@@ -115,7 +132,7 @@ public final class QuizDraft {
         require(!Double.isNaN(value) && !Double.isInfinite(value));
         return value;
     }
-    private static String checkedText(Object raw) {
+    static String checkedText(Object raw) {
         require(raw instanceof String);
         String value = (String) raw;
         require(value.length() <= MAX_TEXT);
@@ -126,7 +143,7 @@ public final class QuizDraft {
         }
         return value;
     }
-    private static void quote(StringBuilder out, String value) {
+    static void quote(StringBuilder out, String value) {
         out.append('"');
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);

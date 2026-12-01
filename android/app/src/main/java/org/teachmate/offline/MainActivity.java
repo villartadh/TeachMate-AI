@@ -28,18 +28,18 @@ import java.io.OutputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Native, offline manual quiz workspace. File operations require explicit teacher action. */
+/** Native, offline manual teaching toolkit. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
     private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
-    private final QuizReview reviewed = new QuizReview();
-    private QuizDraft draft = new QuizDraft();
+    private final ReviewGate reviewed = new ReviewGate();
+    private TeachingDraft draft = new QuizDraft();
     private int index = 0;
-    private EditText title, question;
+    private EditText title, question, instructions, activityText, expectedAnswer;
     private final EditText[] choices = new EditText[4];
     private Spinner language, answer;
     private TextView counter, status, reviewState;
-    private Button previous, next, add, remove, open, save, review, student, teacher;
+    private Button previous, next, add, remove, open, save, review, student, teacher, switchTool;
     private Button librarySave, libraryBrowse, libraryBackup, libraryRestore;
     private LibraryStore library;
     private byte[] pendingSave;
@@ -49,6 +49,16 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         library = new LibraryStore(getNoBackupFilesDir());
+        buildWorkspace();
+        if (state != null) report("New blank session after process restart. Reopen a saved private library snapshot or draft file if available.");
+    }
+    private boolean worksheet() { return "worksheet".equals(draft.kind()); }
+    private String toolName() { return worksheet() ? "worksheet" : "quiz"; }
+    private String itemName() { return worksheet() ? "activity" : "question"; }
+    private String itemPlural() { return worksheet() ? "activities" : "questions"; }
+    private void buildWorkspace() {
+        question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null;
+        java.util.Arrays.fill(choices, null);
         // Never let the platform autosave teacher content in instance-state bundles or Android backups.
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -70,63 +80,74 @@ public final class MainActivity extends Activity {
             return insets;
         });
 
-        TextView heading = label(content, "TeachMate AI · Offline quiz", 25);
+        TextView heading = label(content, "TeachMate AI · Offline " + toolName(), 25);
         heading.setTextColor(Color.rgb(13, 83, 87));
         label(content, "Manual authoring • No account, AI connection or network permission.", 15);
         label(content, "Private drafts and backups contain answers. Save explicitly to the private library or a local file before leaving. Unsaved edits are not recovered automatically.", 14);
-        label(content, "Quiz title", 16);
-        title = field(content, "Enter quiz title", 1);
+        switchTool = button(content, worksheet() ? "Open quiz maker" : "Open worksheet maker", this::switchWorkspace);
+        label(content, worksheet() ? "Worksheet title" : "Quiz title", 16);
+        title = field(content, "Enter " + toolName() + " title", 1);
         label(content, "Draft language", 16);
         language = spinner(content, new String[]{"English", "Filipino"});
-        counter = label(content, "", 20);
-        label(content, "Question", 16);
-        question = field(content, "Enter a question", 3);
-        for (int i = 0; i < 4; i++) {
-            label(content, "Choice " + (char) ('A' + i), 16);
-            choices[i] = field(content, "Choice " + (char) ('A' + i), 2);
+        if (worksheet()) {
+            label(content, "Instructions", 16);
+            instructions = field(content, "Enter worksheet instructions", 3);
+            counter = label(content, "", 20);
+            label(content, "Activity text", 16);
+            activityText = field(content, "Enter activity text", 3);
+            label(content, "Expected answer (teacher only)", 16);
+            expectedAnswer = field(content, "Enter expected answer", 3);
+        } else {
+            counter = label(content, "", 20);
+            label(content, "Question", 16);
+            question = field(content, "Enter a question", 3);
+            for (int i = 0; i < 4; i++) {
+                label(content, "Choice " + (char) ('A' + i), 16);
+                choices[i] = field(content, "Choice " + (char) ('A' + i), 2);
+            }
+            label(content, "Correct answer (optional while drafting)", 16);
+            answer = spinner(content, new String[]{"Not selected", "A", "B", "C", "D"});
         }
-        label(content, "Correct answer (optional while drafting)", 16);
-        answer = spinner(content, new String[]{"Not selected", "A", "B", "C", "D"});
 
         LinearLayout navigation = row(content);
         previous = button(navigation, "Previous", () -> navigate(-1));
         next = button(navigation, "Next", () -> navigate(1));
         LinearLayout edit = row(content);
-        add = button(edit, "Add question", () -> {
+        add = button(edit, "Add " + itemName(), () -> {
             capture();
-            if (draft.items.size() < QuizDraft.MAX_ITEMS) {
+            if (draft.itemCount() < QuizDraft.MAX_ITEMS) {
                 invalidateReview();
-                draft.items.add(new QuizDraft.Item());
-                index = draft.items.size() - 1;
+                draft.addBlankItem();
+                index = draft.itemCount() - 1;
                 showDraft();
             }
         });
-        remove = button(edit, "Delete question", () -> {
+        remove = button(edit, "Delete " + itemName(), () -> {
             capture();
-            if (draft.items.size() > 1) new AlertDialog.Builder(this)
-                .setTitle("Delete this question?").setMessage("Only this question will be removed from the current draft.")
+            if (draft.itemCount() > 1) new AlertDialog.Builder(this)
+                .setTitle("Delete this " + itemName() + "?").setMessage("Only this " + itemName() + " will be removed from the current draft.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Delete", (d, w) -> {
                     invalidateReview();
-                    draft.items.remove(index);
-                    index = Math.min(index, draft.items.size() - 1);
+                    draft.removeItem(index);
+                    index = Math.min(index, draft.itemCount() - 1);
                     showDraft();
                 }).show();
         });
         label(content, "Private draft recovery", 19);
         save = button(content, "Save private draft (.json)", this::saveDraft);
-        open = button(content, "Open private quiz draft", this::openDraft);
+        open = button(content, "Open private " + toolName() + " draft", this::openDraft);
         label(content, "On-device private library", 19);
-        label(content, "Save up to 30 separate snapshots (8 MiB total). Keep a separate local backup; uninstalling the app removes its library. Backups are not encrypted.", 14);
+        label(content, "Save up to 30 quiz or worksheet snapshots (8 MiB total). Keep a separate local backup; uninstalling the app removes its library. Backups are not encrypted. Mixed backups require Alpha.4 or later.", 14);
         librarySave = button(content, "Save to private library", this::saveToLibrary);
         libraryBrowse = button(content, "Browse private library", this::browseLibrary);
         libraryBackup = button(content, "Backup private library", this::backupLibrary);
         libraryRestore = button(content, "Restore private library", this::restoreLibrary);
         status = label(content, "Draft not saved. Later edits are never saved automatically.", 14);
         label(content, "Review and classroom copies", 19);
-        reviewState = label(content, "Not reviewed. Complete all questions, then review.", 16);
+        reviewState = label(content, "Not reviewed. Complete all " + itemPlural() + ", then review.", 16);
         reviewState.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         label(content, "Confirm accuracy and suitability before exporting. The teacher copy contains the answer key; keep it private.", 14);
-        review = button(content, "Review completed quiz", this::reviewDraft);
+        review = button(content, "Review completed " + toolName(), this::reviewDraft);
         student = button(content, "Export student text", () -> exportDraft(false));
         teacher = button(content, "Export teacher text", () -> exportDraft(true));
         watchEdits();
@@ -134,7 +155,6 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
         scroll.requestApplyInsets();
         showDraft();
-        if (state != null) report("New blank session after process restart. Reopen a saved private library snapshot or draft file if available.");
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -195,37 +215,71 @@ public final class MainActivity extends Activity {
         } else addView(parent, b, 4);
         return b;
     }
+    private void switchWorkspace() {
+        capture();
+        final TeachingDraft blank = worksheet() ? new QuizDraft() : new WorksheetDraft();
+        new AlertDialog.Builder(this).setTitle("Switch teaching workspace?")
+            .setMessage("Switching opens a blank " + ("worksheet".equals(blank.kind()) ? "worksheet" : "quiz")
+                + ". Save a private snapshot first if needed; unsaved editor changes will be replaced.")
+            .setNegativeButton("Cancel", null).setPositiveButton("Switch", (d, w) -> {
+                replaceCurrent(blank);
+                report("Blank " + toolName() + " ready. Previous saved snapshots remain in the private library.");
+            }).show();
+    }
+    private void replaceCurrent(TeachingDraft candidate) {
+        boolean changed = !draft.kind().equals(candidate.kind());
+        reviewed.invalidate(); draft = candidate; index = 0; busy = false;
+        if (changed) buildWorkspace();
+        else showDraft();
+    }
     private void capture() {
-        draft.title = title.getText().toString();
-        draft.language = language.getSelectedItemPosition() == 1 ? "Filipino" : "English";
-        QuizDraft.Item item = draft.items.get(index);
-        item.question = question.getText().toString();
-        for (int i = 0; i < 4; i++) item.choices[i] = choices[i].getText().toString();
-        item.answer = answer.getSelectedItemPosition() - 1;
+        draft.setTitle(title.getText().toString());
+        draft.setLanguage(language.getSelectedItemPosition() == 1 ? "Filipino" : "English");
+        if (worksheet()) {
+            WorksheetDraft work = (WorksheetDraft) draft;
+            work.instructions = instructions.getText().toString();
+            WorksheetDraft.Item item = work.items.get(index);
+            item.activity = activityText.getText().toString();
+            item.answer = expectedAnswer.getText().toString();
+        } else {
+            QuizDraft.Item item = ((QuizDraft) draft).items.get(index);
+            item.question = question.getText().toString();
+            for (int i = 0; i < 4; i++) item.choices[i] = choices[i].getText().toString();
+            item.answer = answer.getSelectedItemPosition() - 1;
+        }
         if (reviewed.isReviewed() && !reviewed.authorized(draft)) refreshControls();
     }
     private void navigate(int delta) {
         capture();
-        index = Math.max(0, Math.min(draft.items.size() - 1, index + delta));
+        index = Math.max(0, Math.min(draft.itemCount() - 1, index + delta));
         showDraft();
     }
     private void showDraft() {
         displaying = true;
-        title.setText(draft.title);
-        language.setSelection("Filipino".equals(draft.language) ? 1 : 0);
-        QuizDraft.Item item = draft.items.get(index);
-        question.setText(item.question);
-        for (int i = 0; i < 4; i++) choices[i].setText(item.choices[i]);
-        answer.setSelection(item.answer + 1);
-        counter.setText("Question " + (index + 1) + " of " + draft.items.size());
+        title.setText(draft.getTitle());
+        language.setSelection("Filipino".equals(draft.getLanguage()) ? 1 : 0);
+        if (worksheet()) {
+            WorksheetDraft work = (WorksheetDraft) draft;
+            instructions.setText(work.instructions);
+            WorksheetDraft.Item item = work.items.get(index);
+            activityText.setText(item.activity);
+            expectedAnswer.setText(item.answer);
+        } else {
+            QuizDraft.Item item = ((QuizDraft) draft).items.get(index);
+            question.setText(item.question);
+            for (int i = 0; i < 4; i++) choices[i].setText(item.choices[i]);
+            answer.setSelection(item.answer + 1);
+        }
+        counter.setText((worksheet() ? "Activity " : "Question ") + (index + 1) + " of " + draft.itemCount());
         displaying = false;
         refreshControls();
     }
     private void refreshControls() {
+        switchTool.setEnabled(!busy);
         previous.setEnabled(!busy && index > 0);
-        next.setEnabled(!busy && index + 1 < draft.items.size());
-        add.setEnabled(!busy && draft.items.size() < QuizDraft.MAX_ITEMS);
-        remove.setEnabled(!busy && draft.items.size() > 1);
+        next.setEnabled(!busy && index + 1 < draft.itemCount());
+        add.setEnabled(!busy && draft.itemCount() < QuizDraft.MAX_ITEMS);
+        remove.setEnabled(!busy && draft.itemCount() > 1);
         open.setEnabled(!busy);
         save.setEnabled(!busy);
         librarySave.setEnabled(!busy);
@@ -235,12 +289,15 @@ public final class MainActivity extends Activity {
         review.setEnabled(!busy);
         student.setEnabled(!busy && reviewed.isReviewed());
         teacher.setEnabled(!busy && reviewed.isReviewed());
-        reviewState.setText(reviewed.isReviewed() ? "Reviewed — classroom text copies unlocked." : "Not reviewed. Complete all questions, then review.");
+        reviewState.setText(reviewed.isReviewed() ? "Reviewed — classroom text copies unlocked." : "Not reviewed. Complete all " + itemPlural() + ", then review.");
         title.setEnabled(!busy);
         language.setEnabled(!busy);
-        question.setEnabled(!busy);
-        answer.setEnabled(!busy);
-        for (EditText choice : choices) choice.setEnabled(!busy);
+        if (worksheet()) {
+            instructions.setEnabled(!busy); activityText.setEnabled(!busy); expectedAnswer.setEnabled(!busy);
+        } else {
+            question.setEnabled(!busy); answer.setEnabled(!busy);
+            for (EditText choice : choices) choice.setEnabled(!busy);
+        }
     }
     private void setBusy(boolean value) {
         busy = value;
@@ -265,34 +322,40 @@ public final class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable e) { if (!displaying) invalidateReview(); }
         };
         title.addTextChangedListener(watcher);
-        question.addTextChangedListener(watcher);
-        for (EditText choice : choices) choice.addTextChangedListener(watcher);
+        if (worksheet()) {
+            instructions.addTextChangedListener(watcher);
+            activityText.addTextChangedListener(watcher);
+            expectedAnswer.addTextChangedListener(watcher);
+        } else {
+            question.addTextChangedListener(watcher);
+            for (EditText choice : choices) choice.addTextChangedListener(watcher);
+        }
         AdapterView.OnItemSelectedListener selection = new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (displaying) return;
-                if (parent == language && position != ("Filipino".equals(draft.language) ? 1 : 0))
+                if (parent == language && position != ("Filipino".equals(draft.getLanguage()) ? 1 : 0))
                     invalidateReview();
-                if (parent == answer && position != draft.items.get(index).answer + 1)
+                if (!worksheet() && parent == answer && position != ((QuizDraft) draft).items.get(index).answer + 1)
                     invalidateReview();
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         };
         language.setOnItemSelectedListener(selection);
-        answer.setOnItemSelectedListener(selection);
+        if (answer != null) answer.setOnItemSelectedListener(selection);
     }
     private void reviewDraft() {
         capture();
-        String problem = QuizReview.problem(draft);
+        String problem = draft.reviewProblem();
         if (problem != null) {
             invalidateReview();
             report(problem);
-            new AlertDialog.Builder(this).setTitle("Quiz is not ready").setMessage(problem)
+            new AlertDialog.Builder(this).setTitle(worksheet() ? "Worksheet is not ready" : "Quiz is not ready").setMessage(problem)
                 .setPositiveButton("OK", null).show();
             return;
         }
         new AlertDialog.Builder(this).setTitle("Confirm teacher review?")
-            .setMessage("You are responsible for checking all " + draft.items.size()
-                + " question(s), choices, correct answers, language and curriculum suitability. Review unlocks text copies only for this exact draft. Editing or reopening a file clears review.")
+            .setMessage("You are responsible for checking all " + draft.itemCount()
+                + (worksheet() ? " activities, expected answers" : " question(s), choices, correct answers") + ", language and curriculum suitability. Review unlocks text copies only for this exact draft. Editing or reopening a file clears review.")
             .setNegativeButton("Cancel", null).setPositiveButton("Confirm review", (dialog, which) -> {
                 try { capture(); reviewed.approve(draft); refreshControls(); report("Teacher review confirmed for the current draft."); }
                 catch (IllegalArgumentException invalid) { invalidateReview(); refreshControls(); report("Draft changed or invalid. Review again."); }
@@ -303,14 +366,14 @@ public final class MainActivity extends Activity {
         try {
             byte[] snapshot = reviewed.export(draft, includeKey);
             startWrite(includeKey ? TEACHER : STUDENT, snapshot, "text/plain",
-                includeKey ? "teachmate-teacher-quiz.txt" : "teachmate-student-quiz.txt");
+                "teachmate-" + (includeKey ? "teacher-" : "student-") + toolName() + ".txt");
         } catch (IllegalStateException | IllegalArgumentException invalid) {
             reviewed.invalidate(); refreshControls(); report("Complete and review the exact draft before exporting.");
         }
     }
     private void saveDraft() {
         capture();
-        try { startWrite(SAVE, draft.encode(), "application/json", "teachmate-quiz-draft.json"); }
+        try { startWrite(SAVE, draft.encode(), "application/json", "teachmate-" + toolName() + "-draft.json"); }
         catch (IllegalArgumentException invalid) {
             report("Unable to save: invalid draft text or size. Keep the current draft and correct the fields.");
         }
@@ -321,8 +384,8 @@ public final class MainActivity extends Activity {
     }
     private void saveToLibrary() {
         capture();
-        final QuizDraft snapshot;
-        try { snapshot = QuizDraft.decode(draft.encode()); }
+        final TeachingDraft snapshot;
+        try { snapshot = TeachingDraft.decode(draft.encode()); }
         catch (IllegalArgumentException invalid) { report("Invalid draft text; current draft retained."); return; }
         setBusy(true);
         report("Saving a private library snapshot…");
@@ -355,8 +418,8 @@ public final class MainActivity extends Activity {
                 }
                 String[] labels = new String[current.library.size()];
                 for (int i = 0; i < labels.length; i++) {
-                    QuizDraft entry = current.library.open(i);
-                    labels[i] = (i + 1) + ". " + snapshotTitle(entry) + " · " + entry.items.size() + " question(s) · " + entry.language;
+                    TeachingDraft entry = current.library.openDraft(i);
+                    labels[i] = (i + 1) + ". " + snapshotTitle(entry) + " · " + entry.itemCount() + ("worksheet".equals(entry.kind()) ? " activities · " : " question(s) · ") + entry.getLanguage();
                 }
                 runOnUiThread(() -> {
                     if (!active()) return;
@@ -368,8 +431,8 @@ public final class MainActivity extends Activity {
             } catch (Exception failed) { runOnUiThread(() -> libraryResult("Unable to read the private library; current draft retained.")); }
         });
     }
-    private static String snapshotTitle(QuizDraft entry) {
-        String title = entry.title.replaceAll("[\\p{C}\\s]+", " ").trim();
+    private static String snapshotTitle(TeachingDraft entry) {
+        String title = entry.getTitle().replaceAll("[\\p{C}\\s]+", " ").trim();
         if (title.isEmpty()) return "(untitled)";
         int count = title.codePointCount(0, title.length());
         return count > 100 ? title.substring(0, title.offsetByCodePoints(0, 100)) + "…" : title;
@@ -377,30 +440,30 @@ public final class MainActivity extends Activity {
     private void snapshotActions(LibraryStore.Current current, int position) {
         files.execute(() -> {
             try {
-                QuizDraft candidate = current.library.open(position);
+                TeachingDraft candidate = current.library.openDraft(position);
                 runOnUiThread(() -> { if (active()) showSnapshotActions(current, position, candidate); });
             } catch (Exception failed) { runOnUiThread(() -> libraryResult("Unable to open snapshot; current draft retained.")); }
         });
     }
-    private void showSnapshotActions(LibraryStore.Current current, int position, QuizDraft candidate) {
+    private void showSnapshotActions(LibraryStore.Current current, int position, TeachingDraft candidate) {
         new AlertDialog.Builder(this).setTitle(snapshotTitle(candidate))
-            .setMessage("Questions: " + candidate.items.size() + "\nLanguage: " + candidate.language
+            .setMessage(("worksheet".equals(candidate.kind()) ? "Worksheet activities: " : "Quiz questions: ") + candidate.itemCount() + "\nLanguage: " + candidate.getLanguage()
                 + "\nOpening replaces the current in-memory draft and clears teacher review. Deletion removes only this saved snapshot.")
             .setNeutralButton("Delete snapshot", (d, w) -> confirmDelete(current, position, candidate))
             .setNegativeButton("Cancel", (d, w) -> libraryResult("Library browsing cancelled; current draft retained."))
             .setPositiveButton("Open snapshot", (d, w) -> confirmSnapshotOpen(candidate))
             .setOnCancelListener(d -> libraryResult("Library browsing cancelled; current draft retained.")).show();
     }
-    private void confirmSnapshotOpen(QuizDraft candidate) {
-        new AlertDialog.Builder(this).setTitle("Replace current quiz draft?")
-            .setMessage("Open saved snapshot: " + snapshotTitle(candidate) + "? Unsaved current changes will be replaced. Review is not imported.")
+    private void confirmSnapshotOpen(TeachingDraft candidate) {
+        new AlertDialog.Builder(this).setTitle("Replace current " + toolName() + " draft?")
+            .setMessage("Open saved " + ("worksheet".equals(candidate.kind()) ? "worksheet" : "quiz") + " snapshot: " + snapshotTitle(candidate) + "? Unsaved current changes will be replaced. Review is not imported.")
             .setNegativeButton("Cancel", (d, w) -> libraryResult("Library open cancelled; current draft retained."))
             .setPositiveButton("Replace", (d, w) -> {
-                reviewed.invalidate(); draft = candidate; index = 0; setBusy(false); showDraft();
+                replaceCurrent(candidate);
                 report("Private library snapshot reopened. Teacher review is required before classroom export.");
             }).setOnCancelListener(d -> libraryResult("Library open cancelled; current draft retained.")).show();
     }
-    private void confirmDelete(LibraryStore.Current current, int position, QuizDraft candidate) {
+    private void confirmDelete(LibraryStore.Current current, int position, TeachingDraft candidate) {
         new AlertDialog.Builder(this).setTitle("Delete saved snapshot?")
             .setMessage("Delete " + snapshotTitle(candidate) + " from the private library? This does not change the current editor or external backups.")
             .setNegativeButton("Cancel", (d, w) -> libraryResult("Library deletion cancelled; snapshot retained."))
@@ -422,8 +485,9 @@ public final class MainActivity extends Activity {
                 LibraryStore.Current current = library.inspect();
                 if (current.corrupt()) throw new java.io.IOException("Corrupt library");
                 byte[] snapshot = current.library.encode();
+                String filename = current.library.formatVersion() == 1 ? "teachmate-private-library.tmlib" : "teachmate-private-library-v2.tmlib";
                 runOnUiThread(() -> {
-                    if (active()) startWrite(BACKUP_LIBRARY, snapshot, "application/octet-stream", "teachmate-private-library.tmlib");
+                    if (active()) startWrite(BACKUP_LIBRARY, snapshot, "application/octet-stream", filename);
                 });
             } catch (Exception failed) { runOnUiThread(() -> libraryResult("Unable to back up the private library; existing data retained.")); }
         });
@@ -457,7 +521,7 @@ public final class MainActivity extends Activity {
                     : "The current private library contains " + current.library.size() + " snapshot(s).";
                 new AlertDialog.Builder(this).setTitle("Replace entire private library?")
                     .setMessage(existing + "\nBackup contains " + candidate.size()
-                        + " snapshot(s). Restoring replaces the whole saved library; it does not merge or change the current quiz editor. Backup your existing library first if needed.")
+                        + " snapshot(s). Restoring replaces the whole saved library; it does not merge or change the current editor. Backup your existing library first if needed.")
                     .setNegativeButton("Cancel", (d, w) -> libraryResult("Library restore cancelled; current library and draft retained."))
                     .setPositiveButton("Restore library", (d, w) -> {
                         files.execute(() -> {
@@ -512,6 +576,7 @@ public final class MainActivity extends Activity {
         setBusy(true);
         report(request == OPEN || request == RESTORE_LIBRARY ? "Validating selected file…" : "Writing selected file…");
         if (request == RESTORE_LIBRARY) { readLibraryBackup(uri); return; }
+        final String currentKind = draft.kind();
         files.execute(() -> {
             if (request != OPEN) {
                 String message;
@@ -528,25 +593,26 @@ public final class MainActivity extends Activity {
                 final String outcome = message;
                 runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) { setBusy(false); report(outcome); } });
             } else {
-                final QuizDraft candidate;
+                final TeachingDraft candidate;
                 try (InputStream input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new java.io.IOException("No input");
-                    candidate = QuizDraft.decode(QuizDraft.readBounded(input));
+                    candidate = TeachingDraft.decode(QuizDraft.readBounded(input));
+                    if (!currentKind.equals(candidate.kind())) throw new IllegalArgumentException("Wrong draft kind");
                 } catch (Exception invalid) {
                     runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) {
-                        setBusy(false); report("Invalid or unreadable private quiz draft; current draft retained.");
+                        setBusy(false); report("Invalid or unreadable private " + toolName() + " draft; current draft retained.");
                     } });
                     return;
                 }
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
-                    new AlertDialog.Builder(this).setTitle("Replace current quiz draft?")
-                        .setMessage("Selected draft: " + (candidate.title.isEmpty() ? "(untitled)" : candidate.title)
-                            + "\nQuestions: " + candidate.items.size() + "\nLanguage: " + candidate.language
+                    new AlertDialog.Builder(this).setTitle("Replace current " + toolName() + " draft?")
+                        .setMessage("Selected draft: " + snapshotTitle(candidate)
+                            + "\n" + (worksheet() ? "Activities: " : "Questions: ") + candidate.itemCount() + "\nLanguage: " + candidate.getLanguage()
                             + "\nThis replaces your current in-memory draft. Review authorization is not imported.")
                         .setNegativeButton("Cancel", (d, w) -> { setBusy(false); report("Import cancelled; current draft retained."); })
                         .setPositiveButton("Replace", (d, w) -> {
-                            reviewed.invalidate(); draft = candidate; index = 0; setBusy(false); showDraft();
+                            replaceCurrent(candidate);
                             report("Private draft reopened. Teacher review is required before classroom export.");
                         })
                         .setOnCancelListener(d -> { setBusy(false); report("Import cancelled; current draft retained."); }).show();
@@ -556,7 +622,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if (busy) { report("Wait for the current file operation."); return; }
-        new AlertDialog.Builder(this).setTitle("Leave offline quiz?")
+        new AlertDialog.Builder(this).setTitle("Leave offline " + toolName() + "?")
             .setMessage("Unsaved changes are not recovered after leaving. Save a private library snapshot or draft file first if needed.")
             .setNegativeButton("Stay", null).setPositiveButton("Leave", (d, w) -> finish()).show();
     }
