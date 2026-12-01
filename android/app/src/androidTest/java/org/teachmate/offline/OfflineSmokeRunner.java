@@ -163,7 +163,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             AccessibilityNodeInfo root = ui.getRootInActiveWindow();
             if (root != null && "org.teachmate.offline".equals(String.valueOf(root.getPackageName()))) {
                 AccessibilityNodeInfo target = findNode(root,n -> label(n,label) && n.isVisibleToUser());
-                if (target != null) { click(target); return; }
+                if (target != null) { if(tryClick(target))return; SystemClock.sleep(250); continue; }
                 AccessibilityNodeInfo list = findNode(root,n -> n.isScrollable() && "android.widget.ListView".equals(String.valueOf(n.getClassName())));
                 if (list != null && !list.performAction(forward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) forward=true;
             }
@@ -696,7 +696,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private void saveWithPicker(String appButton, String expectedStatus) {
         onMain(() -> button(root(), appButton).performClick());
         selectDownloads();
-        click(waitNode(true, n -> label(n, "Save"), "system Save button"));
+        clickReady(true, n -> label(n, "Save") && idEnds(n, ":id/button1"), "enabled system Save button");
         waitStatus(expectedStatus);
     }
     private void openWithPicker(String file) {
@@ -713,7 +713,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             AccessibilityNodeInfo root = ui.getRootInActiveWindow();
             if (root != null && String.valueOf(root.getPackageName()).contains("documentsui")) {
                 AccessibilityNodeInfo target = findNode(root, n -> label(n,file) && hasClickableAncestor(n));
-                if (target != null) { click(target); return; }
+                if (target != null) { if(tryClick(target))return; SystemClock.sleep(250); continue; }
                 AccessibilityNodeInfo grid = findNode(root, n -> idEnds(n, ":id/dir_list"));
                 if (grid != null && grid.isScrollable()) {
                     int direction = scrollingForward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
@@ -731,14 +731,13 @@ public final class OfflineSmokeRunner extends Instrumentation {
             && findNode(n, child -> label(child, "Downloads") || rootMenu(child)) != null,
             "document picker toolbar readiness");
         if (findNode(toolbar, n -> label(n, "Downloads")) != null) return;
-        AccessibilityNodeInfo menu = waitNode(true, n -> rootMenu(n) && hasClickableAncestor(n), "picker navigation menu");
-        click(menu);
-        click(waitNode(true, n -> label(n, "Downloads") && !within(n, ":id/toolbar") && hasClickableAncestor(n), "clickable Downloads root"));
+        clickReady(true,n -> rootMenu(n),"picker navigation menu");
+        clickReady(true,n -> label(n, "Downloads") && !within(n, ":id/toolbar"),"clickable Downloads root");
         waitNode(true, n -> idEnds(n, ":id/toolbar") && findNode(n, child -> label(child, "Downloads")) != null, "Downloads toolbar after selection");
         SystemClock.sleep(400);
     }
     private void clickAppDialog(String label) {
-        click(waitNode(false, n -> label(n, label), "app dialog action " + label));
+        clickReady(false, n -> label(n, label), "app dialog action " + label);
     }
     private AccessibilityNodeInfo waitNode(boolean documents, Predicate<AccessibilityNodeInfo> match, String description) {
         long deadline = SystemClock.elapsedRealtime() + TIMEOUT;
@@ -801,11 +800,25 @@ public final class OfflineSmokeRunner extends Instrumentation {
         return false;
     }
     private static String desc(AccessibilityNodeInfo node) { return String.valueOf(node.getContentDescription()); }
-    private static void click(AccessibilityNodeInfo node) {
+    private static boolean tryClick(AccessibilityNodeInfo node) {
         for (AccessibilityNodeInfo n = node; n != null; n = n.getParent()) {
-            if (n.isClickable() && n.isEnabled() && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+            if (n.isVisibleToUser() && n.isClickable() && n.isEnabled() && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
         }
-        throw new AssertionError("Accessibility click unavailable for " + node.getText() + " / " + desc(node));
+        return false;
+    }
+    private static void click(AccessibilityNodeInfo node) {
+        if(!tryClick(node))throw new AssertionError("Accessibility click unavailable for " + node.getText() + " / " + desc(node));
+    }
+    // DocumentsUI can expose a visible but disabled/transient Save button before its provider is ready.
+    // Retry only rejected accessibility actions; never replay an accepted click.
+    private void clickReady(boolean documents,Predicate<AccessibilityNodeInfo> match,String description){
+        long deadline=SystemClock.elapsedRealtime()+TIMEOUT;
+        while(SystemClock.elapsedRealtime()<deadline){
+            AccessibilityNodeInfo node=waitNode(documents,n->match.test(n)&&n.isEnabled()&&hasClickableAncestor(n),description);
+            if(tryClick(node))return;
+            SystemClock.sleep(250);
+        }
+        throw new AssertionError("Accessibility action not accepted: "+description);
     }
     private String hierarchy() {
         if (ui == null) return "(automation unavailable)";
