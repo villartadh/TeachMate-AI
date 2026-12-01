@@ -762,6 +762,14 @@ public final class OfflineSmokeRunner extends Instrumentation {
         clickAppDialog("Preview template");
         waitNode(false,n->label(n,"Review template proposal"),"template proposal dialog");
     }
+    private void captureTemplateScreen(String title,String file)throws Exception{
+        waitNode(false,n->label(n,title),"template dialog visible before screenshot");
+        // Wait out platform window/spinner transitions; an accepted accessibility
+        // action alone does not mean the new dialog has finished compositing.
+        waitForIdleSync();SystemClock.sleep(750);
+        waitNode(false,n->label(n,title),"settled template dialog");
+        captureScreen(file);
+    }
     private void saveNamedTemplate(String filename){
         tapApp("Save private draft (.json)");selectDownloads();
         String tool=filename.substring("template-".length(),filename.length()-".json".length());
@@ -782,7 +790,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
         clickAppDialog("Cancel");checkToolTitle("lesson","Synthetic lesson");expectLocked(false);
         startTemplate("Synthetic template lesson",true);
         putText(false,n->"Enter general learner context".equals(String.valueOf(n.getHintText())),"Mixed readiness; use picture cards.","lesson learner context");
-        previewProposal();captureScreen("teachmate-template-lesson-preview.png");
+        previewProposal();captureTemplateScreen("Review template proposal","teachmate-template-lesson-preview.png");
         clickAppDialog("Cancel");checkToolTitle("lesson","Synthetic lesson");expectLocked(false);
         onMain(()->expect(field(root(),"Enter lesson section").getText().toString().equals("Explain the water cycle."),"cancelled proposal keeps competency"));
         stage="lesson template explicit apply, metadata, context and export refusal";
@@ -805,9 +813,9 @@ public final class OfflineSmokeRunner extends Instrumentation {
             stage="template "+name+" preview, apply, lock, private save";
             tapApp("Open "+name+" maker");clickAppDialog("Switch");waitStatus("Blank "+name+" ready.");
             startTemplate("Synthetic template "+name,name.equals("quiz")||name.equals("reviewer"));
-            if(name.equals("quiz"))captureScreen("teachmate-template-input.png");
+            if(name.equals("quiz"))captureTemplateScreen("Offline template · quiz","teachmate-template-input.png");
             previewProposal();
-            if(name.equals("quiz"))captureScreen("teachmate-template-quiz-preview.png");
+            if(name.equals("quiz"))captureTemplateScreen("Review template proposal","teachmate-template-quiz-preview.png");
             clickAppDialog("Apply template");waitStatus("Template applied.");expectLocked(true);
             checkToolTitle(name,"Synthetic template "+name);
             onMain(()->{
