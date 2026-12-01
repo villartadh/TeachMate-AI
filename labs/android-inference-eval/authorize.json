@@ -1,0 +1,9 @@
+{
+  "trial": "2026-12-01-explicit-quality-proof-1",
+  "purpose": "One-time offline x86_64 structured bilingual source QA; no app integration",
+  "cases_sha256": "9c8d0ce0f7d4997ecf8af0977ce16ffb4e15b1a97bee62f1de2d74d2d8b498f6",
+  "model_bytes": 639446688,
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "download_once": true,
+  "no_redistribution": true
+}
