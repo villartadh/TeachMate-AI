@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /** Native, offline manual teaching toolkit. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108, DESKTOP_LESSON = 109, IMPORT_DESKTOP_LESSON = 110;
+    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108, DESKTOP_LESSON = 109, IMPORT_DESKTOP_LESSON = 110, STUDENT_PDF = 111, TEACHER_PDF = 112;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ReviewGate reviewed = new ReviewGate();
     private TeachingDraft draft = new QuizDraft();
@@ -46,6 +46,8 @@ public final class MainActivity extends Activity {
     private Button addEntry, removeEntry, desktopExport, desktopImport;
     private TextView counter, status, reviewState, maximum;
     private Button previous, next, add, remove, open, save, review, student, teacher, studentDocx, teacherDocx;
+    private Button studentPdf,teacherPdf,studentPrint,teacherPrint,jump;
+    private final java.util.List<Button> sectionButtons = new java.util.ArrayList<>();
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
     private Button librarySave, libraryBrowse, libraryBackup, libraryRestore;
     private LibraryStore library;
@@ -65,6 +67,7 @@ public final class MainActivity extends Activity {
     private boolean lesson() { return "lesson".equals(draft.kind()); }
     private boolean quiz() { return "assessment".equals(draft.kind()); }
     private boolean pairedCopies() { return quiz() || worksheet(); }
+    private static boolean pairedCopiesKind(String kind){return "assessment".equals(kind)||"worksheet".equals(kind);}
     private static String toolName(String kind) { return "assessment".equals(kind) ? "quiz" : kind; }
     private String toolName() { return toolName(draft.kind()); }
     private String itemName() { return lesson() ? "section" : worksheet() ? "activity" : reviewer() ? "concept" : rubric() ? "criterion" : "question"; }
@@ -83,13 +86,18 @@ public final class MainActivity extends Activity {
     }
     private String capitalTool() { String value=toolName(); return Character.toUpperCase(value.charAt(0))+value.substring(1); }
     private void buildWorkspace() {
-        question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null; criterionName = null; maximum = null; teacher = null; teacherDocx = null;
+        question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null; criterionName = null; maximum = null; teacher = null; teacherDocx = null; teacherPdf=null; teacherPrint=null; sectionButtons.clear();
         grade=null;subject=null;lessonFormat=null;lessonText=null;lessonSection=null;
         addEntry=null;removeEntry=null;desktopExport=null;desktopImport=null;
         java.util.Arrays.fill(lessonEntries,null);
         java.util.Arrays.fill(levelFields,null); java.util.Arrays.fill(descriptorFields,null); switchTools.clear();
         java.util.Arrays.fill(choices, null);
         // Never let the platform autosave teacher content in instance-state bundles or Android backups.
+        LinearLayout frame=new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);frame.setSaveEnabled(false);
+        frame.setBackgroundColor(Color.rgb(245,248,250));
+        frame.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        LinearLayout shortcuts=row(frame);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(Color.rgb(245, 248, 250));
@@ -99,7 +107,8 @@ public final class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(18), dp(18), dp(18), dp(24));
         scroll.addView(content);
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+        frame.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
@@ -121,7 +130,7 @@ public final class MainActivity extends Activity {
                 switchTools.add(button(tools, "Open " + toolName(kind) + " maker", () -> switchWorkspace(kind)));
             }
         }
-        label(content, capitalTool() + " title", 16);
+        TextView editorAnchor=label(content, capitalTool() + " title", 16);
         title = field(content, "Enter " + toolName() + " title", 1, lesson() ? LessonDraft.CONTEXT_MAX : rubric() ? RubricDraft.TITLE_MAX : QuizDraft.MAX_TEXT);
         label(content, "Draft language", 16);
         language = spinner(content, new String[]{"English", "Filipino"});
@@ -195,6 +204,13 @@ public final class MainActivity extends Activity {
         LinearLayout navigation = row(content);
         previous = button(navigation, "Previous", () -> navigate(-1));
         next = button(navigation, "Next", () -> navigate(1));
+        jump=button(content,"Jump to "+itemName(),()->{
+            capture();String[] items=new String[draft.itemCount()];
+            for(int i=0;i<items.length;i++)items[i]=(i+1)+". "+(lesson()?((LessonDraft)draft).label(i):itemName());
+            new AlertDialog.Builder(this).setTitle("Jump to "+itemName()).setSingleChoiceItems(items,index,(dialog,which)->{
+                index=which;showDraft();dialog.dismiss();scroll.smoothScrollTo(0,editorAnchor.getTop());
+            }).setNegativeButton("Cancel",null).show();
+        });
         LinearLayout edit = row(content);
         add = button(edit, "Add " + itemName(), () -> {
             capture();
@@ -217,7 +233,7 @@ public final class MainActivity extends Activity {
                 }).show();
         });
         if(lesson())edit.setVisibility(View.GONE);
-        label(content, "Private draft recovery", 19);
+        TextView filesAnchor=label(content, "Private draft recovery", 19);
         save = button(content, "Save private draft (.json)", this::saveDraft);
         open = button(content, "Open private " + toolName() + " draft", this::openDraft);
         if(lesson()){
@@ -232,7 +248,7 @@ public final class MainActivity extends Activity {
         libraryBackup = button(content, "Backup private library", this::backupLibrary);
         libraryRestore = button(content, "Restore private library", this::restoreLibrary);
         status = label(content, "Draft not saved. Later edits are never saved automatically.", 14);
-        label(content, "Review and classroom copies", 19);
+        TextView reviewAnchor=label(content, "Review and classroom copies", 19);
         reviewState = label(content, "Not reviewed. Complete all " + itemPlural() + ", then review.", 16);
         reviewState.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         label(content, pairedCopies() ? "Confirm accuracy and suitability before exporting. The teacher copy contains the answer key; keep it private."
@@ -243,10 +259,19 @@ public final class MainActivity extends Activity {
         label(content, "Editable Word documents (.docx)", 17);
         studentDocx = button(content, pairedCopies() ? "Export student Word" : "Export " + toolName() + " Word", () -> exportWord(false));
         if (pairedCopies()) teacherDocx = button(content, "Export teacher Word", () -> exportWord(true));
+        label(content,"Printable PDF and Android print",17);
+        label(content,"PDF saves a local Letter-size document. Print opens the system print service for your selected reviewed copy. Choose your own destination; keep teacher keys private.",14);
+        studentPdf=button(content,pairedCopies()?"Export student PDF":"Export "+toolName()+" PDF",()->exportPdf(false));
+        if(pairedCopies())teacherPdf=button(content,"Export teacher PDF",()->exportPdf(true));
+        studentPrint=button(content,pairedCopies()?"Print student copy":"Print "+toolName(),()->printDraft(false));
+        if(pairedCopies())teacherPrint=button(content,"Print teacher copy",()->printDraft(true));
+        sectionButtons.add(button(shortcuts,"Editor",()->scroll.smoothScrollTo(0,editorAnchor.getTop())));
+        sectionButtons.add(button(shortcuts,"Files",()->scroll.smoothScrollTo(0,filesAnchor.getTop())));
+        sectionButtons.add(button(shortcuts,"Review & export",()->scroll.smoothScrollTo(0,reviewAnchor.getTop())));
         watchEdits();
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        setContentView(scroll);
-        scroll.requestApplyInsets();
+        setContentView(frame);
+        frame.requestApplyInsets();
         showDraft();
     }
 
@@ -428,6 +453,8 @@ public final class MainActivity extends Activity {
     }
     private void refreshControls() {
         for (Button tool : switchTools) tool.setEnabled(!busy);
+        for(Button shortcut:sectionButtons)shortcut.setEnabled(!busy);
+        jump.setEnabled(!busy);
         previous.setEnabled(!busy && index > 0);
         next.setEnabled(!busy && index + 1 < draft.itemCount());
         add.setEnabled(!busy && draft.itemCount() < draft.maxItems());
@@ -443,6 +470,10 @@ public final class MainActivity extends Activity {
         if (teacher != null) teacher.setEnabled(!busy && reviewed.isReviewed());
         studentDocx.setEnabled(!busy && reviewed.isReviewed());
         if (teacherDocx != null) teacherDocx.setEnabled(!busy && reviewed.isReviewed());
+        studentPdf.setEnabled(!busy&&reviewed.isReviewed());
+        studentPrint.setEnabled(!busy&&reviewed.isReviewed());
+        if(teacherPdf!=null)teacherPdf.setEnabled(!busy&&reviewed.isReviewed());
+        if(teacherPrint!=null)teacherPrint.setEnabled(!busy&&reviewed.isReviewed());
         reviewState.setText(reviewed.isReviewed() ? "Reviewed — classroom exports unlocked." : "Not reviewed. Complete all " + itemPlural() + ", then review.");
         title.setEnabled(!busy);
         language.setEnabled(!busy);
@@ -568,6 +599,44 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> { if (active()) libraryResult("Word generation failed; current draft retained."); });
             }
         });
+    }
+    private PdfPlan preparePdf(boolean includeKey){
+        capture();
+        try{return reviewed.preparePdf(draft,includeKey);}
+        catch(IllegalStateException invalid){
+            reviewed.invalidate();refreshControls();report("Complete and review the exact draft before exporting or printing.");
+        }catch(IllegalArgumentException unsupported){
+            report("PDF cannot represent the text or exceeds its limits. Edit and review again, or use an existing export format; draft retained.");
+        }
+        return null;
+    }
+    private void exportPdf(boolean includeKey){
+        PdfPlan plan=preparePdf(includeKey);if(plan==null)return;
+        setBusy(true);report("Preparing PDF…");
+        files.execute(()->{
+            try{
+                byte[] bytes=PdfExport.bytes(plan);
+                runOnUiThread(()->{if(active())startWrite(includeKey?TEACHER_PDF:STUDENT_PDF,bytes,"application/pdf",plan.filename);});
+            }catch(Exception failure){
+                runOnUiThread(()->{if(active())libraryResult("PDF generation failed or exceeded page/size limits; current draft retained.");});
+            }
+        });
+    }
+    private void printDraft(boolean includeKey){
+        PdfPlan plan=preparePdf(includeKey);if(plan==null)return;
+        new AlertDialog.Builder(this).setTitle("Open Android print?")
+            .setMessage((pairedCopies()&&includeKey?"The teacher copy includes the private answer key. ":"")+
+                "Android and your selected print service will receive only this reviewed copy. Choose the printer or Save as PDF yourself.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Continue to print",(d,w)->{
+                try{
+                    android.print.PrintManager manager=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
+                    if(manager==null)throw new IllegalStateException("Print unavailable");
+                    manager.print(plan.filename,new PdfPrintAdapter(plan),new android.print.PrintAttributes.Builder()
+                        .setMediaSize(android.print.PrintAttributes.MediaSize.NA_LETTER)
+                        .setColorMode(android.print.PrintAttributes.COLOR_MODE_MONOCHROME).build());
+                    report("Opened Android print; confirmation and destination are controlled by the print service.");
+                }catch(RuntimeException unavailable){report("Android print unavailable; use local PDF export. Current draft retained.");}
+            }).show();
     }
     private void saveDraft() {
         capture();
@@ -761,7 +830,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX && request != DESKTOP_LESSON && request != IMPORT_DESKTOP_LESSON) return;
+        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX && request != DESKTOP_LESSON && request != IMPORT_DESKTOP_LESSON && request != STUDENT_PDF && request != TEACHER_PDF) return;
         if (pendingRequest != 0 && request != pendingRequest) return;
         Uri uri = data == null ? null : data.getData();
         byte[] snapshot = pendingSave;
@@ -793,6 +862,8 @@ public final class MainActivity extends Activity {
                         : request == BACKUP_LIBRARY ? "Private library backup saved. Keep it private; it contains answers."
                         : request == DESKTOP_LESSON ? "Private desktop lesson backup saved."
                         : request == STUDENT_DOCX ? ("lesson".equals(currentKind) ? "Lesson Word saved." : "reviewer".equals(currentKind) ? "Reviewer Word saved." : "rubric".equals(currentKind) ? "Rubric Word saved." : "Student Word saved; no answer key appended.")
+                        : request == STUDENT_PDF ? (pairedCopiesKind(currentKind)?"Student PDF saved; no answer key appended.":("lesson".equals(currentKind)?"Lesson PDF saved.":"reviewer".equals(currentKind)?"Reviewer PDF saved.":"Rubric PDF saved."))
+                        : request == TEACHER_PDF ? "Teacher PDF saved; keep the answer key private."
                         : request == TEACHER_DOCX ? "Teacher Word saved; keep the answer key private."
                         : request == STUDENT ? ("lesson".equals(currentKind) ? "Lesson text saved." : "reviewer".equals(currentKind) ? "Reviewer text saved." : "rubric".equals(currentKind) ? "Rubric text saved." : "Student text saved; no answer key appended.")
                         : "Teacher text saved; keep the answer key private.";

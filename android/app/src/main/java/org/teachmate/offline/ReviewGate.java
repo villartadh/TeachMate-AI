@@ -31,6 +31,12 @@ public class ReviewGate {
         final byte[] snapshot = approved.clone();
         return () -> DocxExport.generate(TeachingDraft.decode(snapshot), teacher);
     }
+    /** Produce only a frozen classroom projection, never pass private drafts to the renderer or print service. */
+    PdfPlan preparePdf(TeachingDraft draft, boolean teacher) {
+        if (!authorized(draft) || draft.reviewProblem() != null)
+            throw new IllegalStateException("Review required");
+        return PdfPlan.from(TeachingDraft.decode(approved.clone()), teacher);
+    }
     public byte[] exportDocx(TeachingDraft draft, boolean teacher) {
         return prepareDocx(draft, teacher).get();
     }

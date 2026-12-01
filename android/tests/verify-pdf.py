@@ -1,0 +1,61 @@
+"""Independent inspection of actual emulator-generated PDF files, not model fixtures."""
+import pathlib, subprocess, re, sys, xml.etree.ElementTree as ET, json
+root=pathlib.Path(sys.argv[1])
+def run(*args):
+    return subprocess.check_output(args,text=True,encoding="utf-8")
+def flat(text):
+    return " ".join(text.split())
+def load(name):
+    f=root/(name+".pdf")
+    assert f.read_bytes().startswith(b"%PDF-"),name
+    info=run("pdfinfo",str(f))
+    assert re.search(r"Page size:\s+612 x 792 pts",info),info
+    assert re.search(r"Encrypted:\s+no",info),info
+    count=int(re.search(r"Pages:\s+(\d+)",info).group(1))
+    assert 0<count<=150 and f.stat().st_size<24*1024*1024
+    pages=[flat(run("pdftotext","-f",str(i),"-l",str(i),"-layout",str(f),"-")) for i in range(1,count+1)]
+    tree=ET.fromstring(run("pdftotext","-bbox",str(f),"-"))
+    ns={"p":"http://www.w3.org/1999/xhtml"}
+    for page in tree.findall(".//p:page",ns):
+        for w in page.findall(".//p:word",ns):
+            assert 50<=float(w.attrib["xMin"])<=float(w.attrib["xMax"])<=564,(name,w.text,w.attrib)
+            assert 48<=float(w.attrib["yMin"])<=float(w.attrib["yMax"])<=744,(name,w.text,w.attrib)
+    return pages
+def contains(text,*values):
+    for value in values: assert flat(value) in text,(value,text)
+def draft(tool):return json.loads((root/f"teachmate-{tool}-draft.json").read_text())["draft"]
+for tool in ("quiz","worksheet"):
+    d=draft(tool);s=load("teachmate-student-"+tool);t=load("teachmate-teacher-"+tool)
+    assert len(t)>len(s)
+    for i,page in enumerate(s):
+        assert re.sub(r"Page \d+ / \d+$","",page)==re.sub(r"Page \d+ / \d+$","",t[i]),(s,t)
+    head="Answer Key" if tool=="quiz" else "Susi sa Pagwawasto"
+    assert head not in " ".join(s)
+    assert t[len(s)].startswith(head),t
+    contains(" ".join(s),d["title"])
+    for i,item in enumerate(d["items"],1):
+        if tool=="quiz":
+            contains(" ".join(s),item["question"],*item["choices"])
+            contains(" ".join(t[len(s):]),str(i)+". "+"ABCD"[item["answer"]])
+        else:
+            contains(" ".join(s),item["activity"],d["instructions"],"Pangalan:")
+            assert item["answer"] not in " ".join(s)
+            contains(" ".join(t[len(s):]),item["answer"])
+for tool in ("reviewer","rubric","lesson"):
+    d=draft(tool);t=" ".join(load("teachmate-"+tool))
+    if tool=="reviewer":
+        contains(t,d["title"],d["overview"])
+        for item in d["items"]:contains(t,item["concept"],item["explanation"])
+    if tool=="rubric":
+        contains(t,d["title"],d["instructions"],"Total score: ____ / 8",*d["levels"])
+        for c in d["criteria"]:contains(t,c["name"],*c["descriptors"])
+    if tool=="lesson":
+        contains(t,d["topic"],d["gradeLevel"],d["subject"],d["format"])
+        for value in d["plan"].values():contains(t,*(value if isinstance(value,list) else [value]))
+full=load("pagination-full");selected=load("pagination-range")
+assert len(full)>2 and len(selected)==1 and selected[0]==full[1],(full,selected)
+alltext=" ".join(full)
+for i in range(72):
+    contains(alltext,"Section 5 unique line "+str(i)+" with words to wrap safely across the available width. Content retained.")
+assert len(re.findall(r"Section 5 unique line \d+ ",alltext))==72
+print("PASS seven actual local PDFs: all five tools, localized private keys on separate pages, words inside Letter margins; 72 wrapped lines and exact requested page range")

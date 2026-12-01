@@ -103,7 +103,13 @@ public final class OfflineSmokeRunner extends Instrumentation {
             cancelWordPicker("Export student Word");
             saveWithPicker("Export student Word", "Student Word saved;");
             saveWithPicker("Export teacher Word", "Teacher Word saved;");
+            stage="actual paired PDF exports";
+            saveWithPicker("Export student PDF","Student PDF saved;");
+            saveWithPicker("Export teacher PDF","Teacher PDF saved;");
             expectLocked(false);
+            stage="reviewed PDF picker cancellation and direct Android print";
+            cancelWordPicker("Export student PDF");
+            testPrint();
             stage = "real draft open with replacement cancellation";
             onMain(() -> field(root(), "Enter quiz title").setText("Unsaved replacement"));
             expectLocked(true);
@@ -144,7 +150,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             exerciseWorksheet();
             exerciseNewTools();
             exerciseLesson();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            testPageRange();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -152,6 +159,57 @@ public final class OfflineSmokeRunner extends Instrumentation {
             finish(Activity.RESULT_CANCELED, result);
         } finally {
             if (screen != null) screen.finish();
+        }
+    }
+    private void captureScreen(String name)throws Exception{
+        android.graphics.Bitmap screenshot=ui.takeScreenshot();
+        expect(screenshot!=null,"active screen captured");
+        try(java.io.OutputStream out=new java.io.FileOutputStream(new java.io.File(getTargetContext().getNoBackupFilesDir(),name))){
+            expect(screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"PNG screenshot saved");
+        }finally{screenshot.recycle();}
+    }
+    private void testPrint()throws Exception{
+        tapApp("Print student copy");clickAppDialog("Cancel");expectLocked(false);
+        tapApp("Print student copy");clickAppDialog("Continue to print");
+        long deadline=SystemClock.elapsedRealtime()+TIMEOUT*2;
+        boolean opened=false;
+        while(SystemClock.elapsedRealtime()<deadline){
+            AccessibilityNodeInfo node=ui.getRootInActiveWindow();
+            if(node!=null&&String.valueOf(node.getPackageName()).contains("printspooler")){opened=true;break;}
+            SystemClock.sleep(200);
+        }
+        expect(opened,"real Android print spooler opened");
+        SystemClock.sleep(1000);captureScreen("teachmate-print-screen.png");
+        expect(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK),"cancel direct print");
+        deadline=SystemClock.elapsedRealtime()+TIMEOUT;
+        while(SystemClock.elapsedRealtime()<deadline){
+            AccessibilityNodeInfo node=ui.getRootInActiveWindow();
+            if(node!=null&&"org.teachmate.offline".equals(String.valueOf(node.getPackageName()))){expectLocked(false);return;}
+            SystemClock.sleep(200);
+        }
+        throw new AssertionError("return from print spooler");
+    }
+    private void testPageRange()throws Exception{
+        stage="long PDF wrapping and page range rendering";
+        LessonDraft d=new LessonDraft();d.topic="Synthetic pagination test";
+        for(int i=0;i<d.itemCount();i++){
+            if(LessonDraft.isList(i))d.entries(i).set(0,"List item "+i);
+            else {
+                StringBuilder line=new StringBuilder();
+                for(int j=0;j<(i==5?72:1);j++)line.append("Section "+i+" unique line "+j+" with words to wrap safely across the available width. Content retained.\n");
+                d.setSection(i,line.toString());
+            }
+        }
+        ReviewGate gate=new ReviewGate();gate.approve(d);PdfPlan plan=gate.preparePdf(d,false);
+        PdfExport.Pages pages=PdfExport.layout(plan,PdfExport.Spec.letter(),null);
+        expect(pages.count()>2,"multiple pages");
+        java.io.File dir=getTargetContext().getNoBackupFilesDir();
+        try(java.io.OutputStream out=new java.io.FileOutputStream(new java.io.File(dir,"pagination-full.pdf"))){
+            PdfExport.write(pages,new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},out,null);
+        }
+        try(java.io.OutputStream out=new java.io.FileOutputStream(new java.io.File(dir,"pagination-range.pdf"))){
+            android.print.PageRange[] actual=PdfExport.write(pages,new android.print.PageRange[]{new android.print.PageRange(1,1)},out,null);
+            expect(actual.length==1&&actual[0].getStart()==1&&actual[0].getEnd()==1,"selected range only");
         }
     }
     private void tapApp(String name) { onMain(() -> button(root(), name).performClick()); }
@@ -349,6 +407,9 @@ public final class OfflineSmokeRunner extends Instrumentation {
         stage = "actual worksheet Word exports";
         saveWithPicker("Export student Word", "Student Word saved;");
         saveWithPicker("Export teacher Word", "Teacher Word saved;");
+            stage="actual paired PDF exports";
+            saveWithPicker("Export student PDF","Student PDF saved;");
+            saveWithPicker("Export teacher PDF","Teacher PDF saved;");
         expectLocked(false);
         stage = "worksheet refuses quiz JSON";
         openWorksheetFile("teachmate-quiz-draft.json");
@@ -452,6 +513,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
         saveWithPicker("Export reviewer text","Reviewer text saved.");
         stage="actual reviewer Word export";
         saveWithPicker("Export reviewer Word","Reviewer Word saved.");
+        saveWithPicker("Export reviewer PDF","Reviewer PDF saved.");
         openToolFile("reviewer","teachmate-worksheet-draft.json");
         waitStatus("Invalid or unreadable private reviewer draft;");expectLocked(false);
         onMain(() -> field(root(),"Enter reviewer title").setText("Unsaved reviewer"));expectLocked(true);
@@ -491,6 +553,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
         saveWithPicker("Export rubric text","Rubric text saved.");
         stage="actual rubric Word export";
         saveWithPicker("Export rubric Word","Rubric Word saved.");
+        saveWithPicker("Export rubric PDF","Rubric PDF saved.");
         onMain(() -> field(root(),"Enter rubric title").setText("Unsaved rubric"));
         openToolFile("rubric","teachmate-rubric-draft.json");clickAppDialog("Replace");waitStatus("Private draft reopened.");
         checkToolTitle("rubric","Synthetic rubric");expectLocked(true);
@@ -514,7 +577,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
     private void openDesktopLesson(String file){
         tapApp("Import desktop lesson backup");selectDownloads();clickLocalFile(file);
     }
-    private void exerciseLesson(){
+    private void exerciseLesson() throws Exception{
         stage="lesson native fixed-section authoring";
         tapApp("Open lesson maker");clickAppDialog("Switch");waitStatus("Blank lesson ready.");
         expectLocked(true);
@@ -555,11 +618,19 @@ public final class OfflineSmokeRunner extends Instrumentation {
         onMain(()->lessonSpinner("ILAW").setSelection(0));expectLocked(true);
         onMain(()->lessonSpinner("ILAW").setSelection(1));expectLocked(true);
         toolReview("lesson");
+        stage="lesson jump navigation retains reviewed snapshot";
+        tapApp("Jump to section");clickAppDialog("1. Learning Competency");
+        onMain(()->expect(text(root(),"Section 1 of 12")!=null,"jump first section"));
+        expectLocked(false);
+        tapApp("Editor");
+        SystemClock.sleep(600);
+        captureScreen("teachmate-lesson-screen.png");
         stage="lesson actual private JSON, classroom text and Word, private desktop export";
         saveWithPicker("Save private draft (.json)","Private draft snapshot saved.");
         saveWithPicker("Export lesson text","Lesson text saved.");
         cancelWordPicker("Export lesson Word");
         saveWithPicker("Export lesson Word","Lesson Word saved.");
+        saveWithPicker("Export lesson PDF","Lesson PDF saved.");
         saveWithPicker("Export desktop lesson backup","Private desktop lesson backup saved.");
         openDesktopLesson("teachmate-private-library-v3.tmlib");waitStatus("Invalid desktop lesson file;");expectLocked(false);
         stage="lesson real desktop import cancel and replace";
@@ -665,9 +736,13 @@ public final class OfflineSmokeRunner extends Instrumentation {
             View single = find(root(),v -> v instanceof Button && ("Export reviewer text".equals(((Button)v).getText().toString()) || "Export rubric text".equals(((Button)v).getText().toString()) || "Export lesson text".equals(((Button)v).getText().toString())));
             if(single != null) {
                 String name=((Button)single).getText().toString().replace(" text"," Word");
-                expect(single.isEnabled()!=locked && button(root(),name).isEnabled()!=locked,"single text and Word review gate "+locked);
+                expect(single.isEnabled()!=locked && button(root(),name).isEnabled()!=locked
+                    && button(root(),name.replace(" Word"," PDF")).isEnabled()!=locked
+                    && button(root(),name.replace("Export ","Print ").replace(" Word","")).isEnabled()!=locked,"single text, Word, PDF and print review gate "+locked);
             } else expect(button(root(), "Export student text").isEnabled()!=locked && button(root(), "Export teacher text").isEnabled()!=locked
-                && button(root(), "Export student Word").isEnabled()!=locked && button(root(), "Export teacher Word").isEnabled()!=locked,"paired text and Word review gate "+locked);
+                && button(root(), "Export student Word").isEnabled()!=locked && button(root(), "Export teacher Word").isEnabled()!=locked
+                && button(root(), "Export student PDF").isEnabled()!=locked && button(root(), "Export teacher PDF").isEnabled()!=locked
+                && button(root(), "Print student copy").isEnabled()!=locked && button(root(), "Print teacher copy").isEnabled()!=locked,"paired text, Word, PDF and print review gate "+locked);
         });
     }
     private boolean statusStarts(String prefix) {
