@@ -764,7 +764,12 @@ public final class OfflineSmokeRunner extends Instrumentation {
     }
     private void saveNamedTemplate(String filename){
         tapApp("Save private draft (.json)");selectDownloads();
-        putText(true,n->idEnds(n,":id/filename"),filename,"private template filename");
+        String tool=filename.substring("template-".length(),filename.length()-".json".length());
+        String suggested="teachmate-"+tool+"-draft";
+        // Match the observed app-suggested filename on an editable DocumentsUI control;
+        // provider resource IDs vary across API images.
+        putText(true,n->label(n,suggested+".json")||label(n,suggested),filename,"private template filename");
+        waitNode(true,n->n.isEditable()&&(label(n,filename)||label(n,filename.substring(0,filename.length()-5))),"edited filename");
         clickReady(true,n->label(n,"Save")&&idEnds(n,":id/button1"),"save template private JSON");
         waitStatus("Private draft snapshot saved.");expectLocked(true);
     }
@@ -1079,7 +1084,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
         } catch (Exception e) { return "(hierarchy unavailable: " + e + ")"; }
     }
     private static void dump(AccessibilityNodeInfo n, StringBuilder out, int depth) {
-        if (n == null || depth > 24 || out.length() > 14000) return;
+        if (n == null || depth > 24 || out.length() > 30000) return;
         out.append('\n').append(depth).append(' ').append(n.getPackageName()).append(' ').append(n.getClassName())
             .append(" id=").append(n.getViewIdResourceName()).append(" text=").append(n.getText()).append(" desc=").append(n.getContentDescription());
         for (int i = 0; i < n.getChildCount(); i++) dump(n.getChild(i), out, depth+1);
