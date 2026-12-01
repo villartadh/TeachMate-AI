@@ -153,7 +153,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             exerciseNewTools();
             exerciseLesson();
             testPageRange();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            exerciseTemplates();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels, offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -744,6 +745,88 @@ public final class OfflineSmokeRunner extends Instrumentation {
         checkToolTitle("lesson","Synthetic lesson");
         restoreWithPicker("teachmate-private-library-v4.tmlib");clickAppDialog("Restore library");waitStatus("Private library restored (7 snapshots);");
         resumeSnapshot("1. Synthetic lesson · 12 sections · English");checkToolTitle("lesson","Synthetic lesson");expectLocked(true);
+    }
+    private void putText(boolean documents,Predicate<AccessibilityNodeInfo> match,String value,String description){
+        AccessibilityNodeInfo node=waitNode(documents,n->n.isEditable()&&match.test(n),description);
+        Bundle args=new Bundle();args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value);
+        expect(node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args),"set "+description);
+    }
+    private void templateTopic(String value){
+        putText(false,n->"Enter template topic".equals(String.valueOf(n.getHintText())),value,"template topic");
+    }
+    private void startTemplate(String topic,boolean filipino){
+        tapApp("Start offline template");templateTopic(topic);
+        if(filipino){clickAppDialog("English");clickAppDialog("Filipino");}
+    }
+    private void previewProposal(){
+        clickAppDialog("Preview template");
+        waitNode(false,n->label(n,"Review template proposal"),"template proposal dialog");
+    }
+    private void saveNamedTemplate(String filename){
+        tapApp("Save private draft (.json)");selectDownloads();
+        putText(true,n->idEnds(n,":id/filename"),filename,"private template filename");
+        clickReady(true,n->label(n,"Save")&&idEnds(n,":id/button1"),"save template private JSON");
+        waitStatus("Private draft snapshot saved.");expectLocked(true);
+    }
+    private void exerciseTemplates()throws Exception{
+        stage="template invalid input, settings cancellation, preview cancellation and reviewed draft retained";
+        toolReview("lesson");expectLocked(false);
+        startTemplate("",false);clickAppDialog("Preview template");
+        // The validation error does not dismiss the input or mutate the existing draft.
+        waitNode(false,n->label(n,"Offline template · lesson"),"invalid template retains form");
+        clickAppDialog("Cancel");checkToolTitle("lesson","Synthetic lesson");expectLocked(false);
+        startTemplate("Synthetic template lesson",true);
+        putText(false,n->"Enter general learner context".equals(String.valueOf(n.getHintText())),"Mixed readiness; use picture cards.","lesson learner context");
+        previewProposal();captureScreen("teachmate-template-lesson-preview.png");
+        clickAppDialog("Cancel");checkToolTitle("lesson","Synthetic lesson");expectLocked(false);
+        onMain(()->expect(field(root(),"Enter lesson section").getText().toString().equals("Explain the water cycle."),"cancelled proposal keeps competency"));
+        stage="lesson template explicit apply, metadata, context and export refusal";
+        startTemplate("Synthetic template lesson",true);
+        putText(false,n->"Enter general learner context".equals(String.valueOf(n.getHintText())),"Mixed readiness; use picture cards.","lesson learner context");
+        previewProposal();clickAppDialog("Apply template");waitStatus("Template applied.");
+        checkToolTitle("lesson","Synthetic template lesson");expectLocked(true);
+        onMain(()->{
+            expect(field(root(),"Enter lesson section").getText().length()==0,"competency empty");
+            expect(lessonSpinner("Grade 4").getSelectedItemPosition()==2,"template grade preserved");
+            expect(lessonSpinner("ILAW").getSelectedItemPosition()==1,"template format preserved");
+            button(root(),"Next").performClick();
+            expect(field(root(),"List item 1").getText().toString().startsWith("Ipaliwanag"),"Filipino lesson objectives");
+            button(root(),"Next").performClick();
+            expect(field(root(),"Enter lesson section").getText().toString().equals("Mixed readiness; use picture cards."),"context teacher supplied");
+        });
+        tapApp("Review completed lesson");clickAppDialog("OK");waitStatus("Learning Competency:");expectLocked(true);
+        saveNamedTemplate("template-lesson.json");
+        for(String name:new String[]{"quiz","worksheet","reviewer","rubric"}){
+            stage="template "+name+" preview, apply, lock, private save";
+            tapApp("Open "+name+" maker");clickAppDialog("Switch");waitStatus("Blank "+name+" ready.");
+            startTemplate("Synthetic template "+name,name.equals("quiz")||name.equals("reviewer"));
+            if(name.equals("quiz"))captureScreen("teachmate-template-input.png");
+            previewProposal();
+            if(name.equals("quiz"))captureScreen("teachmate-template-quiz-preview.png");
+            clickAppDialog("Apply template");waitStatus("Template applied.");expectLocked(true);
+            checkToolTitle(name,"Synthetic template "+name);
+            onMain(()->{
+                if(name.equals("quiz")){
+                    expect(field(root(),"Enter a question").getText().toString().startsWith("Alin"),"localized stems");
+                    expect(field(root(),"Choice A").getText().length()==0&&answerSpinner().getSelectedItemPosition()==0,"choice and key missing");
+                }else if(name.equals("worksheet"))expect(field(root(),"Enter expected answer").getText().length()==0,"expected answer missing");
+                else if(name.equals("reviewer"))expect(field(root(),"Enter explanation").getText().length()==0,"explanation missing");
+                else expect(field(root(),"Descriptor (4 points)").getText().length()==0,"descriptor missing");
+            });
+            tapApp("Review completed "+name);clickAppDialog("OK");expectLocked(true);
+            saveNamedTemplate("template-"+name+".json");
+        }
+        stage="template quiz reopen, explicit completion and teacher review";
+        tapApp("Open quiz maker");clickAppDialog("Switch");waitStatus("Blank quiz ready.");
+        openWithPicker("template-quiz.json");clickAppDialog("Replace");waitStatus("Private draft reopened.");expectLocked(true);
+        onMain(()->{
+            completeCurrent("Synthetic completed first question",2);
+            button(root(),"Next").performClick();
+            completeCurrent("Synthetic completed second question",4);
+        });
+        review(true);expectLocked(false);
+        onMain(()->field(root(),"Enter quiz title").setText("Edited template"));
+        expectLocked(true);
     }
     private void verifyRestart() {
         stage = "new process persistent mixed on-device library";
