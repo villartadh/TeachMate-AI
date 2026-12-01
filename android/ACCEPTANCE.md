@@ -38,3 +38,5 @@ Hosted engineering validation PASS; physical-device and Microsoft Word acceptanc
 
 ## Alpha.7 native lesson planner
 Physical device acceptance remains NOT RUN. Use both ILAW/DLL and English/Filipino, all grade/subject selections, long multiline section content, 1–20 list items, cancel list removal, navigate all twelve sections and check text retention. Review must refuse empty sections and relock on any metadata/content/language edit or reopen. Test native private draft and single-record desktop lesson backup transfer, cancel/reject without data loss, and v1/v2/v3/v4 restore with cross-tool reopening. Verify actual Word/text content, page flow, classroom suitability and print in local Word-capable software. Desktop import/export is private copy transfer, not synchronization; no official form acceptance claimed. Test non-Latin text and talkback, rotation and process restart.
+
+Hosted Alpha.7 engineering acceptance PASS. Physical, Microsoft Word, classroom/print and native visual/accessibility acceptance remain NOT RUN. See [Alpha.7 evidence](../docs/evidence/android-native-alpha7-2026-12-01.md).
