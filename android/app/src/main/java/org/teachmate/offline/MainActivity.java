@@ -9,6 +9,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputFilter;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.AdapterView;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowInsets;
@@ -27,17 +30,19 @@ import java.util.concurrent.Executors;
 
 /** Native, offline manual quiz workspace. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 101, SAVE = 102;
+    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
+    private final QuizReview reviewed = new QuizReview();
     private QuizDraft draft = new QuizDraft();
     private int index = 0;
     private EditText title, question;
     private final EditText[] choices = new EditText[4];
     private Spinner language, answer;
-    private TextView counter, status;
-    private Button previous, next, add, remove, open, save;
+    private TextView counter, status, reviewState;
+    private Button previous, next, add, remove, open, save, review, student, teacher;
     private byte[] pendingSave;
-    private boolean busy;
+    private int pendingRequest;
+    private boolean busy, displaying;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -87,6 +92,7 @@ public final class MainActivity extends Activity {
         add = button(edit, "Add question", () -> {
             capture();
             if (draft.items.size() < QuizDraft.MAX_ITEMS) {
+                invalidateReview();
                 draft.items.add(new QuizDraft.Item());
                 index = draft.items.size() - 1;
                 showDraft();
@@ -97,6 +103,7 @@ public final class MainActivity extends Activity {
             if (draft.items.size() > 1) new AlertDialog.Builder(this)
                 .setTitle("Delete this question?").setMessage("Only this question will be removed from the current draft.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Delete", (d, w) -> {
+                    invalidateReview();
                     draft.items.remove(index);
                     index = Math.min(index, draft.items.size() - 1);
                     showDraft();
@@ -105,7 +112,15 @@ public final class MainActivity extends Activity {
         label(content, "Private draft recovery", 19);
         save = button(content, "Save private draft (.json)", this::saveDraft);
         open = button(content, "Open private quiz draft", this::openDraft);
-        status = label(content, "Draft not saved. Teacher review is required in the desktop app before classroom export.", 14);
+        status = label(content, "Draft not saved. Later edits are never saved automatically.", 14);
+        label(content, "Review and classroom copies", 19);
+        reviewState = label(content, "Not reviewed. Complete all questions, then review.", 16);
+        reviewState.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        label(content, "Confirm accuracy and suitability before exporting. The teacher copy contains the answer key; keep it private.", 14);
+        review = button(content, "Review completed quiz", this::reviewDraft);
+        student = button(content, "Export student text", () -> exportDraft(false));
+        teacher = button(content, "Export teacher text", () -> exportDraft(true));
+        watchEdits();
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         setContentView(scroll);
         scroll.requestApplyInsets();
@@ -178,6 +193,7 @@ public final class MainActivity extends Activity {
         item.question = question.getText().toString();
         for (int i = 0; i < 4; i++) item.choices[i] = choices[i].getText().toString();
         item.answer = answer.getSelectedItemPosition() - 1;
+        if (reviewed.isReviewed() && !reviewed.authorized(draft)) refreshControls();
     }
     private void navigate(int delta) {
         capture();
@@ -185,6 +201,7 @@ public final class MainActivity extends Activity {
         showDraft();
     }
     private void showDraft() {
+        displaying = true;
         title.setText(draft.title);
         language.setSelection("Filipino".equals(draft.language) ? 1 : 0);
         QuizDraft.Item item = draft.items.get(index);
@@ -192,6 +209,7 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < 4; i++) choices[i].setText(item.choices[i]);
         answer.setSelection(item.answer + 1);
         counter.setText("Question " + (index + 1) + " of " + draft.items.size());
+        displaying = false;
         refreshControls();
     }
     private void refreshControls() {
@@ -201,6 +219,10 @@ public final class MainActivity extends Activity {
         remove.setEnabled(!busy && draft.items.size() > 1);
         open.setEnabled(!busy);
         save.setEnabled(!busy);
+        review.setEnabled(!busy);
+        student.setEnabled(!busy && reviewed.isReviewed());
+        teacher.setEnabled(!busy && reviewed.isReviewed());
+        reviewState.setText(reviewed.isReviewed() ? "Reviewed — classroom text copies unlocked." : "Not reviewed. Complete all questions, then review.");
         title.setEnabled(!busy);
         language.setEnabled(!busy);
         question.setEnabled(!busy);
@@ -217,79 +239,147 @@ public final class MainActivity extends Activity {
         i.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         return i;
     }
-    private void saveDraft() {
+    private void invalidateReview() {
+        if (reviewed.isReviewed()) {
+            reviewed.invalidate();
+            refreshControls();
+        }
+    }
+    private void watchEdits() {
+        TextWatcher watcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable e) { if (!displaying) invalidateReview(); }
+        };
+        title.addTextChangedListener(watcher);
+        question.addTextChangedListener(watcher);
+        for (EditText choice : choices) choice.addTextChangedListener(watcher);
+        AdapterView.OnItemSelectedListener selection = new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (displaying) return;
+                if (parent == language && position != ("Filipino".equals(draft.language) ? 1 : 0))
+                    invalidateReview();
+                if (parent == answer && position != draft.items.get(index).answer + 1)
+                    invalidateReview();
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        };
+        language.setOnItemSelectedListener(selection);
+        answer.setOnItemSelectedListener(selection);
+    }
+    private void reviewDraft() {
         capture();
-        try { pendingSave = draft.encode(); }
-        catch (IllegalArgumentException invalid) {
-            report("Unable to save: invalid draft text or size. Keep the current draft and correct the fields.");
+        String problem = QuizReview.problem(draft);
+        if (problem != null) {
+            invalidateReview();
+            report(problem);
+            new AlertDialog.Builder(this).setTitle("Quiz is not ready").setMessage(problem)
+                .setPositiveButton("OK", null).show();
             return;
         }
-        Intent intent = documentIntent(Intent.ACTION_CREATE_DOCUMENT, "application/json");
-        intent.putExtra(Intent.EXTRA_TITLE, "teachmate-quiz-draft.json");
+        new AlertDialog.Builder(this).setTitle("Confirm teacher review?")
+            .setMessage("You are responsible for checking all " + draft.items.size()
+                + " question(s), choices, correct answers, language and curriculum suitability. Review unlocks text copies only for this exact draft. Editing or reopening a file clears review.")
+            .setNegativeButton("Cancel", null).setPositiveButton("Confirm review", (dialog, which) -> {
+                try { capture(); reviewed.approve(draft); refreshControls(); report("Teacher review confirmed for the current draft."); }
+                catch (IllegalArgumentException invalid) { invalidateReview(); refreshControls(); report("Draft changed or invalid. Review again."); }
+            }).show();
+    }
+    private void exportDraft(boolean includeKey) {
+        capture();
+        try {
+            byte[] snapshot = reviewed.export(draft, includeKey);
+            startWrite(includeKey ? TEACHER : STUDENT, snapshot, "text/plain",
+                includeKey ? "teachmate-teacher-quiz.txt" : "teachmate-student-quiz.txt");
+        } catch (IllegalStateException | IllegalArgumentException invalid) {
+            reviewed.invalidate(); refreshControls(); report("Complete and review the exact draft before exporting.");
+        }
+    }
+    private void saveDraft() {
+        capture();
+        try { startWrite(SAVE, draft.encode(), "application/json", "teachmate-quiz-draft.json"); }
+        catch (IllegalArgumentException invalid) {
+            report("Unable to save: invalid draft text or size. Keep the current draft and correct the fields.");
+        }
+    }
+    private void startWrite(int request, byte[] snapshot, String mime, String filename) {
+        pendingSave = snapshot;
+        pendingRequest = request;
+        Intent intent = documentIntent(Intent.ACTION_CREATE_DOCUMENT, mime);
+        intent.putExtra(Intent.EXTRA_TITLE, filename);
         setBusy(true);
-        try { startActivityForResult(intent, SAVE); }
-        catch (ActivityNotFoundException unavailable) {
-            pendingSave = null; setBusy(false); report("No document picker available.");
+        try { startActivityForResult(intent, request); }
+        catch (ActivityNotFoundException | SecurityException unavailable) {
+            pendingSave = null; pendingRequest = 0; setBusy(false); report("No document picker available.");
         }
     }
     private void openDraft() {
         capture();
+        pendingRequest = OPEN;
         setBusy(true);
         try { startActivityForResult(documentIntent(Intent.ACTION_OPEN_DOCUMENT, "*/*"), OPEN); }
-        catch (ActivityNotFoundException unavailable) {
-            setBusy(false); report("No document picker available.");
+        catch (ActivityNotFoundException | SecurityException unavailable) {
+            pendingRequest = 0; setBusy(false); report("No document picker available.");
         }
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != OPEN && request != SAVE) return;
+        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER) return;
+        if (pendingRequest != 0 && request != pendingRequest) return;
         Uri uri = data == null ? null : data.getData();
         byte[] snapshot = pendingSave;
+        int activeRequest = pendingRequest;
         pendingSave = null;
+        pendingRequest = 0;
         if (result != RESULT_OK || uri == null) {
             setBusy(false); report("File operation cancelled; current draft retained."); return;
         }
         if (!"content".equals(uri.getScheme())) {
             setBusy(false); report("Unsupported document location; current draft retained."); return;
         }
-        if (request == SAVE && snapshot == null) {
-            setBusy(false); report("Save interrupted by process restart. Reopen your prior saved draft."); return;
+        if (activeRequest != request || (request != OPEN && snapshot == null)) {
+            setBusy(false); report("File operation interrupted. Reopen or save again."); return;
         }
         setBusy(true);
-        report(request == OPEN ? "Validating selected file…" : "Writing private draft…");
+        report(request == OPEN ? "Validating selected file…" : "Writing selected file…");
         files.execute(() -> {
-            if (request == SAVE) {
+            if (request != OPEN) {
                 String message;
                 try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
                     if (output == null) throw new java.io.IOException("No output");
                     output.write(snapshot);
                     output.flush();
-                    message = "Private draft snapshot saved. Later edits are not saved automatically. Keep the file private; it includes answers.";
+                    message = request == SAVE
+                        ? "Private draft snapshot saved. Later edits are not saved automatically. Keep the file private; it includes answers."
+                        : request == STUDENT ? "Student text saved; no answer key appended."
+                        : "Teacher text saved; keep the answer key private.";
                 } catch (Exception failed) { message = "Save failed; current draft retained. The selected output may be incomplete."; }
                 final String outcome = message;
                 runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) { setBusy(false); report(outcome); } });
             } else {
+                final QuizDraft candidate;
                 try (InputStream input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new java.io.IOException("No input");
-                    QuizDraft candidate = QuizDraft.decode(QuizDraft.readBounded(input));
-                    runOnUiThread(() -> {
-                        if (isDestroyed() || isFinishing()) return;
-                        new AlertDialog.Builder(this).setTitle("Replace current quiz draft?")
-                            .setMessage("Selected draft: " + (candidate.title.isEmpty() ? "(untitled)" : candidate.title)
-                                + "\nQuestions: " + candidate.items.size() + "\nLanguage: " + candidate.language
-                                + "\nThis replaces your current in-memory draft. Review authorization is not imported.")
-                            .setNegativeButton("Cancel", (d, w) -> { setBusy(false); report("Import cancelled; current draft retained."); })
-                            .setPositiveButton("Replace", (d, w) -> {
-                                draft = candidate; index = 0; setBusy(false); showDraft();
-                                report("Private draft reopened. Teacher review is still required before classroom export.");
-                            })
-                            .setOnCancelListener(d -> { setBusy(false); report("Import cancelled; current draft retained."); }).show();
-                    });
+                    candidate = QuizDraft.decode(QuizDraft.readBounded(input));
                 } catch (Exception invalid) {
                     runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) {
                         setBusy(false); report("Invalid or unreadable private quiz draft; current draft retained.");
                     } });
+                    return;
                 }
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    new AlertDialog.Builder(this).setTitle("Replace current quiz draft?")
+                        .setMessage("Selected draft: " + (candidate.title.isEmpty() ? "(untitled)" : candidate.title)
+                            + "\nQuestions: " + candidate.items.size() + "\nLanguage: " + candidate.language
+                            + "\nThis replaces your current in-memory draft. Review authorization is not imported.")
+                        .setNegativeButton("Cancel", (d, w) -> { setBusy(false); report("Import cancelled; current draft retained."); })
+                        .setPositiveButton("Replace", (d, w) -> {
+                            reviewed.invalidate(); draft = candidate; index = 0; setBusy(false); showDraft();
+                            report("Private draft reopened. Teacher review is required before classroom export.");
+                        })
+                        .setOnCancelListener(d -> { setBusy(false); report("Import cancelled; current draft retained."); }).show();
+                });
             }
         });
     }

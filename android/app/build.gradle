@@ -9,8 +9,8 @@ android {
         applicationId 'org.teachmate.offline'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0-alpha.1'
+        versionCode Integer.parseInt(rootProject.file('VERSION_CODE').text.trim())
+        versionName rootProject.file('VERSION').text.trim()
         testInstrumentationRunner 'org.teachmate.offline.OfflineSmokeRunner'
     }
     compileOptions {

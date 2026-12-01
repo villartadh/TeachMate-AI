@@ -19,17 +19,21 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/main/classes" "$work/main/dex" "$work/test/classes" "$work/test/dex"
 
 python3 - "$root" "$work" <<'PY'
-import sys
+import sys, re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 root, work = map(Path, sys.argv[1:])
 ns = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", ns)
 def a(n): return f"{{{ns}}}{n}"
+version = (root / "VERSION").read_text().strip()
+code = (root / "VERSION_CODE").read_text().strip()
+assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+", version)
+assert code.isdigit() and 1 <= int(code) <= 2100000000
 def setup(node, package):
     node.set("package", package)
-    node.set(a("versionCode"), "1")
-    node.set(a("versionName"), "0.1.0-alpha.1")
+    node.set(a("versionCode"), code)
+    node.set(a("versionName"), version)
     sdk = ET.Element("uses-sdk", {a("minSdkVersion"): "26", a("targetSdkVersion"): "35"})
     node.insert(0, sdk)
 main = ET.parse(root / "app/src/main/AndroidManifest.xml").getroot()

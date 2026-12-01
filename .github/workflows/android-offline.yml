@@ -31,9 +31,11 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/teachmate-android-classes"
           mkdir -p "$classes"
-          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/QuizDraft.java android/tests/QuizDraftContract.java
+          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/QuizDraft.java android/app/src/main/java/org/teachmate/offline/QuizReview.java android/tests/QuizDraftContract.java android/tests/QuizReviewContract.java
           java -cp "$classes" org.teachmate.offline.QuizDraftContract
+          java -cp "$classes" org.teachmate.offline.QuizReviewContract
           node --experimental-strip-types android/tests/desktop-interop.mjs "$classes"
+          node --experimental-strip-types android/tests/desktop-review-interop.mjs "$classes"
       - name: Compile both debug APKs with pinned Android SDK tools
         shell: bash
         run: bash android/build-debug-apks.sh "$RUNNER_TEMP/teachmate-built-apks"
@@ -49,13 +51,15 @@ jobs:
             echo "Unexpected APK permission"; exit 1
           fi
           "$bt/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/teachmate-apk-badging.txt"
-          grep -F "package: name='org.teachmate.offline'" "$RUNNER_TEMP/teachmate-apk-badging.txt"
+          version="$(cat android/VERSION)"
+          code="$(cat android/VERSION_CODE)"
+          grep -F "package: name='org.teachmate.offline' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/teachmate-apk-badging.txt"
           mkdir -p "$RUNNER_TEMP/android-candidate"
           cp "$apk" "$RUNNER_TEMP/android-candidate/TeachMate-AI-Offline-debug.apk"
           cp "$RUNNER_TEMP"/teachmate-apk-{permissions,badging}.txt "$RUNNER_TEMP/android-candidate/"
           cd "$RUNNER_TEMP/android-candidate"
           sha256sum TeachMate-AI-Offline-debug.apk > SHA256SUMS
-          printf 'source_commit=%s\nandroid_version=0.1.0-alpha.1\nbuild=SDK-only debug; not release signed\n' "$GITHUB_SHA" > provenance.txt
+          printf 'source_commit=%s\nandroid_version=%s\nbuild=SDK-only debug; not release signed\n' "$GITHUB_SHA" "$version" > provenance.txt
       - name: Preserve exact-source Android debug candidate
         uses: actions/upload-artifact@v4
         with:
@@ -120,9 +124,43 @@ jobs:
           set -euo pipefail
           adb install candidate/TeachMate-AI-Offline-debug.apk
           adb install instrumentation/app-debug-androidTest.apk
-          adb shell am instrument -w -r org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-smoke.txt"
-          grep -F TEACHMATE_ANDROID_TESTS_PASS "$RUNNER_TEMP/android-smoke.txt"
+          timeout 360 adb shell am instrument -w -r org.teachmate.offline.test/org.teachmate.offline.OfflineSmokeRunner | tee "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "TEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF" "$RUNNER_TEMP/android-smoke.txt"
           if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-smoke.txt"; then exit 1; fi
+      - name: Independently verify actual local Downloads files
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/teachmate-picker-files"
+          mkdir -p "$target"
+          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt; do
+            adb pull "/sdcard/Download/$name" "$target/$name"
+          done
+          python3 - "$target" <<'PY'
+          from pathlib import Path
+          import sys, json, hashlib
+          root=Path(sys.argv[1])
+          draft=json.loads((root/"teachmate-quiz-draft.json").read_text(encoding="utf-8"))
+          assert draft == {
+              "schemaVersion":1,"kind":"assessment","language":"English",
+              "draft":{"title":"Synthetic test quiz","items":[
+                  {"question":"First synthetic question","choices":["Option A","Option B","Option C","Option D"],"answer":1},
+                  {"question":"Second synthetic question","choices":["Option A","Option B","Option C","Option D"],"answer":3}]}}
+          lines=["Synthetic test quiz","Name: ____________________    Score: ______","","Choose the correct answer.",""]
+          for i,q in enumerate(draft["draft"]["items"],1):
+              lines.extend([f"{i}. {q['question']}",*[f"   {letter}. {choice}" for letter,choice in zip("ABCD",q["choices"])],""])
+          student="\n".join(lines).encode()
+          teacher=student+b"\nAnswer Key\n1. B\n2. D"
+          assert (root/"teachmate-student-quiz.txt").read_bytes()==student
+          assert (root/"teachmate-teacher-quiz.txt").read_bytes()==teacher
+          assert b"Answer Key" not in student
+          print("PASS actual local document-provider files: exact quiz JSON, student text and isolated teacher answer key")
+          for p in sorted(root.iterdir()): print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+      - name: Capture final synthetic emulator screenshot
+        if: always()
+        shell: bash
+        run: adb exec-out screencap -p > "$RUNNER_TEMP/teachmate-emulator.png" || true
       - name: Preserve emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -131,5 +169,7 @@ jobs:
           path: |
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/android-smoke.txt
+            ${{ runner.temp }}/teachmate-emulator.png
+            ${{ runner.temp }}/teachmate-picker-files/
           if-no-files-found: ignore
           retention-days: 14
