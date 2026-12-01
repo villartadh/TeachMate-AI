@@ -1,0 +1,55 @@
+name: Android deterministic proposal gate
+on:
+  push:
+    branches: [dev/android-offline]
+    paths:
+      - 'labs/android-proposal-gate/**'
+      - 'labs/android-inference-eval/cases.json'
+      - 'docs/evidence/android-structured-model-eval-2026-12-01.json'
+      - '.github/workflows/android-proposal-gate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-proposal-gate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify frozen replay input and compile JDK 17 contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gate-classes" "$RUNNER_TEMP/gate-evidence"
+          python3 labs/android-proposal-gate/tests/extract_replay.py > "$RUNNER_TEMP/gate-replay.tsv"
+          test "$(wc -l < "$RUNNER_TEMP/gate-replay.tsv")" = 12
+          javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d "$RUNNER_TEMP/gate-classes" \
+            labs/android-proposal-gate/src/org/teachmate/offline/gate/EvidenceGate.java \
+            labs/android-proposal-gate/tests/EvidenceGateContract.java
+          printf 'source_commit=%s\nscope=host JDK17 deterministic gate only; no inference or APK\n' "$GITHUB_SHA" > "$RUNNER_TEMP/gate-evidence/provenance.txt"
+          sha256sum labs/android-inference-eval/cases.json docs/evidence/android-structured-model-eval-2026-12-01.json > "$RUNNER_TEMP/gate-evidence/replay-input-SHA256SUMS"
+      - name: Disjoint bilingual candidates, frozen real-output replay, bounded adversarial contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -cp "$RUNNER_TEMP/gate-classes" org.teachmate.offline.gate.EvidenceGateContract "$RUNNER_TEMP/gate-replay.tsv" | tee "$RUNNER_TEMP/gate-evidence/contract.txt"
+          grep -Fx 'PASS 24 disjoint synthetic bilingual candidate decisions (12 grounded/abstaining, 12 refusals)' "$RUNNER_TEMP/gate-evidence/contract.txt"
+          grep -Fx 'PASS frozen real-output replay: 5 private unreviewed proposals, 3 abstentions, 4 rejected; no fresh inference' "$RUNNER_TEMP/gate-evidence/contract.txt"
+          test "$(grep -c '^REPLAY ' "$RUNNER_TEMP/gate-evidence/contract.txt")" = 12
+      - name: Preserve synthetic contract evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-proposal-gate-${{ github.sha }}
+          path: ${{ runner.temp }}/gate-evidence
+          if-no-files-found: error
+          retention-days: 14
