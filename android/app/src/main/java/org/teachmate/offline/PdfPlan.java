@@ -61,7 +61,7 @@ final class PdfPlan {
             for(int i=0;i<r.criteria.size();i++){
                 RubricDraft.Criterion c=r.criteria.get(i);
                 add(b,(fil?"Pamantayan ":"Criterion ")+(i+1)+": "+trim(c.name),HEADING);
-                for(int j=0;j<4;j++)add(b,(4-j)+" "+(fil?"puntos":"points")+" — "+trim(r.levels[j])+": "+trim(c.descriptors[j]),INDENT);
+                for(int j=0;j<4;j++)add(b,(4-j)+" "+(fil?"puntos":j==3?"point":"points")+" — "+trim(r.levels[j])+": "+trim(c.descriptors[j]),INDENT);
                 add(b,(fil?"Iskor":"Score")+": ____ / 4",BODY);
             }
             add(b,(fil?"Kabuuang iskor":"Total score")+": ____ / "+(4*r.criteria.size()),HEADING);

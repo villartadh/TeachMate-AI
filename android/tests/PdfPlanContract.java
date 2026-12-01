@@ -44,6 +44,18 @@ public final class PdfPlanContract {
         check(lp.blocks.stream().noneMatch(b->b.newPage),"lesson has no answer key");
         try{lp.blocks.clear();throw new AssertionError("mutable plan");}catch(UnsupportedOperationException expected){checks++;}
         l.setSection(5,"Bad\u0000control");reject(()->plan(l,false));
+        check(text(plan(u,false)).contains("1 point — Level 3: Descriptor 3"),"singular point label");
+        int[][] dimensions={{612,792},{596,842},{612,1008}};
+        for(PdfPaper.Size size:PdfPaper.Size.values()){
+            PdfPaper portrait=new PdfPaper(size,false),landscape=new PdfPaper(size,true);
+            int[] expected=dimensions[size.ordinal()];
+            check(portrait.width()==expected[0]&&portrait.height()==expected[1],"portrait "+size);
+            check(landscape.width()==expected[1]&&landscape.height()==expected[0],"landscape "+size);
+            check(portrait.filename("teachmate-student-quiz.pdf").equals("teachmate-student-quiz-"+size.slug+"-portrait.pdf"),"portrait filename");
+            check(landscape.filename("teachmate-teacher-quiz.pdf").equals("teachmate-teacher-quiz-"+size.slug+"-landscape.pdf"),"landscape filename");
+            check(landscape.label().endsWith("Landscape")&&portrait.label().endsWith("Portrait"),"paper labels");
+        }
+        reject(()->new PdfPaper(null,false));reject(()->PdfPaper.letter().filename("draft.json"));
         System.out.println("PASS PdfPlanContract "+checks+" checks");
     }
 }

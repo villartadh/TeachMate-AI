@@ -46,7 +46,8 @@ public final class MainActivity extends Activity {
     private Button addEntry, removeEntry, desktopExport, desktopImport;
     private TextView counter, status, reviewState, maximum;
     private Button previous, next, add, remove, open, save, review, student, teacher, studentDocx, teacherDocx;
-    private Button studentPdf,teacherPdf,studentPrint,teacherPrint,jump;
+    private Button studentPdf,teacherPdf,studentPrint,teacherPrint,studentPreview,teacherPreview,jump;
+    private PdfPreviewDialog preview;
     private final java.util.List<Button> sectionButtons = new java.util.ArrayList<>();
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
     private Button librarySave, libraryBrowse, libraryBackup, libraryRestore;
@@ -86,7 +87,7 @@ public final class MainActivity extends Activity {
     }
     private String capitalTool() { String value=toolName(); return Character.toUpperCase(value.charAt(0))+value.substring(1); }
     private void buildWorkspace() {
-        question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null; criterionName = null; maximum = null; teacher = null; teacherDocx = null; teacherPdf=null; teacherPrint=null; sectionButtons.clear();
+        question = null; answer = null; instructions = null; activityText = null; expectedAnswer = null; criterionName = null; maximum = null; teacher = null; teacherDocx = null; teacherPdf=null; teacherPrint=null; teacherPreview=null; sectionButtons.clear();
         grade=null;subject=null;lessonFormat=null;lessonText=null;lessonSection=null;
         addEntry=null;removeEntry=null;desktopExport=null;desktopImport=null;
         java.util.Arrays.fill(lessonEntries,null);
@@ -94,7 +95,7 @@ public final class MainActivity extends Activity {
         java.util.Arrays.fill(choices, null);
         // Never let the platform autosave teacher content in instance-state bundles or Android backups.
         LinearLayout frame=new LinearLayout(this);
-        frame.setOrientation(LinearLayout.VERTICAL);frame.setSaveEnabled(false);
+        frame.setOrientation(LinearLayout.VERTICAL);frame.setSaveEnabled(false);frame.setFocusableInTouchMode(true);
         frame.setBackgroundColor(Color.rgb(245,248,250));
         frame.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         LinearLayout shortcuts=row(frame);
@@ -121,6 +122,7 @@ public final class MainActivity extends Activity {
 
         TextView heading = label(content, "TeachMate AI · Offline " + toolName(), 25);
         heading.setTextColor(Color.rgb(13, 83, 87));
+        markHeading(heading);
         label(content, "Manual authoring • No account, AI connection or network permission.", 15);
         label(content, "Private drafts and backups contain answers. Save explicitly to the private library or a local file before leaving. Unsaved edits are not recovered automatically.", 14);
         LinearLayout tools = row(content);
@@ -131,6 +133,7 @@ public final class MainActivity extends Activity {
             }
         }
         TextView editorAnchor=label(content, capitalTool() + " title", 16);
+        markHeading(editorAnchor);
         title = field(content, "Enter " + toolName() + " title", 1, lesson() ? LessonDraft.CONTEXT_MAX : rubric() ? RubricDraft.TITLE_MAX : QuizDraft.MAX_TEXT);
         label(content, "Draft language", 16);
         language = spinner(content, new String[]{"English", "Filipino"});
@@ -208,7 +211,7 @@ public final class MainActivity extends Activity {
             capture();String[] items=new String[draft.itemCount()];
             for(int i=0;i<items.length;i++)items[i]=(i+1)+". "+(lesson()?((LessonDraft)draft).label(i):itemName());
             new AlertDialog.Builder(this).setTitle("Jump to "+itemName()).setSingleChoiceItems(items,index,(dialog,which)->{
-                index=which;showDraft();dialog.dismiss();scroll.smoothScrollTo(0,editorAnchor.getTop());
+                index=which;showDraft();dialog.dismiss();jumpWorkspace(frame,scroll,counter);
             }).setNegativeButton("Cancel",null).show();
         });
         LinearLayout edit = row(content);
@@ -233,7 +236,7 @@ public final class MainActivity extends Activity {
                 }).show();
         });
         if(lesson())edit.setVisibility(View.GONE);
-        TextView filesAnchor=label(content, "Private draft recovery", 19);
+        TextView filesAnchor=label(content, "Private draft recovery", 19);markHeading(filesAnchor);
         save = button(content, "Save private draft (.json)", this::saveDraft);
         open = button(content, "Open private " + toolName() + " draft", this::openDraft);
         if(lesson()){
@@ -241,14 +244,14 @@ public final class MainActivity extends Activity {
             desktopImport=button(content,"Import desktop lesson backup",()->openFile(IMPORT_DESKTOP_LESSON));
             desktopExport=button(content,"Export desktop lesson backup",this::exportDesktopLesson);
         }
-        label(content, "On-device private library", 19);
+        markHeading(label(content, "On-device private library", 19));
         label(content, "Save up to 30 teaching snapshots (8 MiB total). Back up before uninstalling. Backups are not encrypted; reviewer/rubric backups require Alpha.5 or later; lesson backups require Alpha.7 or later.", 14);
         librarySave = button(content, "Save to private library", this::saveToLibrary);
         libraryBrowse = button(content, "Browse private library", this::browseLibrary);
         libraryBackup = button(content, "Backup private library", this::backupLibrary);
         libraryRestore = button(content, "Restore private library", this::restoreLibrary);
         status = label(content, "Draft not saved. Later edits are never saved automatically.", 14);
-        TextView reviewAnchor=label(content, "Review and classroom copies", 19);
+        TextView reviewAnchor=label(content, "Review and classroom copies", 19);markHeading(reviewAnchor);
         reviewState = label(content, "Not reviewed. Complete all " + itemPlural() + ", then review.", 16);
         reviewState.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         label(content, pairedCopies() ? "Confirm accuracy and suitability before exporting. The teacher copy contains the answer key; keep it private."
@@ -256,18 +259,23 @@ public final class MainActivity extends Activity {
         review = button(content, "Review completed " + toolName(), this::reviewDraft);
         student = button(content, pairedCopies() ? "Export student text" : "Export " + toolName() + " text", () -> exportDraft(false));
         if (pairedCopies()) teacher = button(content, "Export teacher text", () -> exportDraft(true));
-        label(content, "Editable Word documents (.docx)", 17);
+        markHeading(label(content, "Editable Word documents (.docx)", 17));
         studentDocx = button(content, pairedCopies() ? "Export student Word" : "Export " + toolName() + " Word", () -> exportWord(false));
         if (pairedCopies()) teacherDocx = button(content, "Export teacher Word", () -> exportWord(true));
-        label(content,"Printable PDF and Android print",17);
-        label(content,"PDF saves a local Letter-size document. Print opens the system print service for your selected reviewed copy. Choose your own destination; keep teacher keys private.",14);
+        markHeading(label(content,"Printable PDF and Android print",17));
+        label(content,"Quick PDF saves a local Letter-size document. Preview supports Letter, A4 and Legal in either orientation, with a page text alternative. Print opens the system print service for your selected reviewed copy. Choose your own destination; keep teacher keys private.",14);
+        studentPreview=button(content,pairedCopies()?"Preview student PDF":"Preview "+toolName()+" PDF",()->previewPdf(false));
+        if(pairedCopies())teacherPreview=button(content,"Preview teacher PDF",()->previewPdf(true));
         studentPdf=button(content,pairedCopies()?"Export student PDF":"Export "+toolName()+" PDF",()->exportPdf(false));
         if(pairedCopies())teacherPdf=button(content,"Export teacher PDF",()->exportPdf(true));
         studentPrint=button(content,pairedCopies()?"Print student copy":"Print "+toolName(),()->printDraft(false));
         if(pairedCopies())teacherPrint=button(content,"Print teacher copy",()->printDraft(true));
-        sectionButtons.add(button(shortcuts,"Editor",()->scroll.smoothScrollTo(0,editorAnchor.getTop())));
-        sectionButtons.add(button(shortcuts,"Files",()->scroll.smoothScrollTo(0,filesAnchor.getTop())));
-        sectionButtons.add(button(shortcuts,"Review & export",()->scroll.smoothScrollTo(0,reviewAnchor.getTop())));
+        sectionButtons.add(button(shortcuts,"Tools",()->jumpWorkspace(frame,scroll,heading)));
+        sectionButtons.add(button(shortcuts,"Editor",()->jumpWorkspace(frame,scroll,editorAnchor)));
+        sectionButtons.add(button(shortcuts,"Files",()->jumpWorkspace(frame,scroll,filesAnchor)));
+        Button reviewShortcut=button(shortcuts,"Review",()->jumpWorkspace(frame,scroll,reviewAnchor));
+        reviewShortcut.setContentDescription("Review and export");sectionButtons.add(reviewShortcut);
+        markHeading(counter);if(lessonSection!=null)markHeading(lessonSection);
         watchEdits();
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         setContentView(frame);
@@ -275,6 +283,25 @@ public final class MainActivity extends Activity {
         showDraft();
     }
 
+    private void markHeading(TextView view){if(Build.VERSION.SDK_INT>=28)view.setAccessibilityHeading(true);}
+    private void jumpWorkspace(LinearLayout frame,ScrollView scroll,View anchor){
+        View focused=getCurrentFocus();
+        if(focused!=null){
+            android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+            if(keyboard!=null)keyboard.hideSoftInputFromWindow(focused.getWindowToken(),0);
+        }
+        frame.requestFocus();
+        scroll.post(()->scroll.smoothScrollTo(0,anchor.getTop()));
+    }
+    private void associateLabel(LinearLayout parent,View control){
+        control.setId(View.generateViewId());
+        if(parent.getChildCount()>0&&parent.getChildAt(parent.getChildCount()-1) instanceof TextView
+            &&!(parent.getChildAt(parent.getChildCount()-1) instanceof Button)
+            &&!(parent.getChildAt(parent.getChildCount()-1) instanceof EditText)){
+            TextView label=(TextView)parent.getChildAt(parent.getChildCount()-1);
+            label.setLabelFor(control.getId());
+        }
+    }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void addView(LinearLayout parent, View view, int top) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
@@ -301,6 +328,7 @@ public final class MainActivity extends Activity {
         e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
         e.setSaveEnabled(false);
+        associateLabel(parent,e);
         addView(parent, e, 2);
         return e;
     }
@@ -311,6 +339,7 @@ public final class MainActivity extends Activity {
         s.setAdapter(adapter);
         s.setMinimumHeight(dp(48));
         s.setSaveEnabled(false);
+        associateLabel(parent,s);
         addView(parent, s, 2);
         return s;
     }
@@ -470,6 +499,8 @@ public final class MainActivity extends Activity {
         if (teacher != null) teacher.setEnabled(!busy && reviewed.isReviewed());
         studentDocx.setEnabled(!busy && reviewed.isReviewed());
         if (teacherDocx != null) teacherDocx.setEnabled(!busy && reviewed.isReviewed());
+        studentPreview.setEnabled(!busy&&reviewed.isReviewed());
+        if(teacherPreview!=null)teacherPreview.setEnabled(!busy&&reviewed.isReviewed());
         studentPdf.setEnabled(!busy&&reviewed.isReviewed());
         studentPrint.setEnabled(!busy&&reviewed.isReviewed());
         if(teacherPdf!=null)teacherPdf.setEnabled(!busy&&reviewed.isReviewed());
@@ -610,13 +641,30 @@ public final class MainActivity extends Activity {
         }
         return null;
     }
+    private void previewPdf(boolean includeKey){
+        if(preview!=null)return;
+        PdfPlan plan=preparePdf(includeKey);if(plan==null)return;
+        String copy=pairedCopies()?(includeKey?"Teacher copy (private key)":"Student copy"):capitalTool();
+        preview=new PdfPreviewDialog(this,plan,copy,new PdfPreviewDialog.Actions(){
+            @Override public void save(PdfExport.Pages pages,PdfPaper paper){
+                if(active()&&reviewed.authorized(draft))savePdf(plan,includeKey,pages,paper.filename(plan.filename));
+            }
+            @Override public void print(PdfPaper paper){
+                if(active()&&reviewed.authorized(draft))confirmPrint(plan,includeKey,paper);
+            }
+            @Override public void closed(){preview=null;}
+        });
+    }
     private void exportPdf(boolean includeKey){
         PdfPlan plan=preparePdf(includeKey);if(plan==null)return;
+        savePdf(plan,includeKey,null,plan.filename);
+    }
+    private void savePdf(PdfPlan plan,boolean includeKey,PdfExport.Pages pages,String filename){
         setBusy(true);report("Preparing PDF…");
         files.execute(()->{
             try{
-                byte[] bytes=PdfExport.bytes(plan);
-                runOnUiThread(()->{if(active())startWrite(includeKey?TEACHER_PDF:STUDENT_PDF,bytes,"application/pdf",plan.filename);});
+                byte[] bytes=pages==null?PdfExport.bytes(plan):PdfExport.bytes(pages);
+                runOnUiThread(()->{if(active())startWrite(includeKey?TEACHER_PDF:STUDENT_PDF,bytes,"application/pdf",filename);});
             }catch(Exception failure){
                 runOnUiThread(()->{if(active())libraryResult("PDF generation failed or exceeded page/size limits; current draft retained.");});
             }
@@ -624,16 +672,17 @@ public final class MainActivity extends Activity {
     }
     private void printDraft(boolean includeKey){
         PdfPlan plan=preparePdf(includeKey);if(plan==null)return;
+        confirmPrint(plan,includeKey,PdfPaper.letter());
+    }
+    private void confirmPrint(PdfPlan plan,boolean includeKey,PdfPaper paper){
         new AlertDialog.Builder(this).setTitle("Open Android print?")
             .setMessage((pairedCopies()&&includeKey?"The teacher copy includes the private answer key. ":"")+
-                "Android and your selected print service will receive only this reviewed copy. Choose the printer or Save as PDF yourself.")
+                "Android and your selected print service will receive only this reviewed copy. Initial paper: "+paper.label()+". Choose the printer or Save as PDF yourself; the service may change layout.")
             .setNegativeButton("Cancel",null).setPositiveButton("Continue to print",(d,w)->{
                 try{
                     android.print.PrintManager manager=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
                     if(manager==null)throw new IllegalStateException("Print unavailable");
-                    manager.print(plan.filename,new PdfPrintAdapter(plan),new android.print.PrintAttributes.Builder()
-                        .setMediaSize(android.print.PrintAttributes.MediaSize.NA_LETTER)
-                        .setColorMode(android.print.PrintAttributes.COLOR_MODE_MONOCHROME).build());
+                    manager.print(plan.filename,new PdfPrintAdapter(plan),PdfExport.attributes(paper));
                     report("Opened Android print; confirmation and destination are controlled by the print service.");
                 }catch(RuntimeException unavailable){report("Android print unavailable; use local PDF export. Current draft retained.");}
             }).show();
@@ -906,6 +955,7 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Stay", null).setPositiveButton("Leave", (d, w) -> finish()).show();
     }
     @Override protected void onDestroy() {
+        if(preview!=null)preview.close();
         super.onDestroy();
         files.shutdownNow();
     }

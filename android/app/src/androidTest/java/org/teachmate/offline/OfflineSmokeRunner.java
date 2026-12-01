@@ -110,6 +110,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             stage="reviewed PDF picker cancellation and direct Android print";
             cancelWordPicker("Export student PDF");
             testPrint();
+            testPreview();
+            testWorkspaceAccessibility();
             stage = "real draft open with replacement cancellation";
             onMain(() -> field(root(), "Enter quiz title").setText("Unsaved replacement"));
             expectLocked(true);
@@ -151,7 +153,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             exerciseNewTools();
             exerciseLesson();
             testPageRange();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -189,6 +191,77 @@ public final class OfflineSmokeRunner extends Instrumentation {
         }
         throw new AssertionError("return from print spooler");
     }
+    private void waitPreview(String status){
+        waitNode(false,n->label(n,status),"preview status "+status);
+    }
+    private void choosePreview(String current,String selected){
+        clickAppDialog(current);clickAppDialog(selected);
+    }
+    private void savePreview(String status){
+        clickAppDialog("Save PDF");selectDownloads();
+        clickReady(true,n->label(n,"Save")&&idEnds(n,":id/button1"),"preview PDF picker save");
+        waitStatus(status);expectLocked(false);
+    }
+    private void testPreview()throws Exception{
+        stage="student preview A4 landscape, accessible text and exact PDF save";
+        tapApp("Preview student PDF");waitPreview("Preview page 1 of 1 · Letter · Portrait");
+        choosePreview("Letter","A4");waitPreview("Preview page 1 of 1 · A4 · Portrait");
+        choosePreview("Portrait","Landscape");waitPreview("Preview page 1 of 1 · A4 · Landscape");
+        clickAppDialog("Read page text");
+        AccessibilityNodeInfo studentText=waitNode(false,n->String.valueOf(n.getText()).contains("First synthetic question")&&String.valueOf(n.getText()).contains("Second synthetic question"),"student text alternative");
+        expect(!String.valueOf(studentText.getText()).contains("Answer Key"),"student preview excludes answer key");
+        clickAppDialog("Close text");
+        waitPreview("Preview page 1 of 1 · A4 · Landscape");
+        captureScreen("teachmate-preview-student.png");
+        savePreview("Student PDF saved;");
+        stage="teacher preview Legal portrait, private key page and exact PDF save";
+        tapApp("Preview teacher PDF");waitPreview("Preview page 1 of 2 · Letter · Portrait");
+        choosePreview("Letter","Legal");waitPreview("Preview page 1 of 2 · Legal · Portrait");
+        clickAppDialog("Next page");waitPreview("Preview page 2 of 2 · Legal · Portrait");
+        clickAppDialog("Read page text");
+        AccessibilityNodeInfo key=waitNode(false,n->String.valueOf(n.getText()).contains("Answer Key")&&String.valueOf(n.getText()).contains("1. B")&&String.valueOf(n.getText()).contains("2. D"),"private key text alternative");
+        expect(!String.valueOf(key.getText()).contains("First synthetic question"),"key begins on its own page");
+        clickAppDialog("Close text");
+        waitPreview("Preview page 2 of 2 · Legal · Portrait");
+        captureScreen("teachmate-preview-teacher.png");
+        clickAppDialog("Previous page");waitPreview("Preview page 1 of 2 · Legal · Portrait");
+        savePreview("Teacher PDF saved;");
+        stage="preview print settings and cancellation retain authorization";
+        tapApp("Preview student PDF");waitPreview("Preview page 1 of 1 · Letter · Portrait");
+        choosePreview("Letter","A4");waitPreview("Preview page 1 of 1 · A4 · Portrait");
+        clickAppDialog("Print");
+        waitNode(false,n->String.valueOf(n.getText()).contains("Initial paper: A4 · Portrait"),"preview print paper confirmation");
+        clickAppDialog("Cancel");expectLocked(false);
+        tapApp("Preview student PDF");waitPreview("Preview page 1 of 1 · Letter · Portrait");
+        clickAppDialog("Close");expectLocked(false);
+    }
+    private void testWorkspaceAccessibility()throws Exception{
+        stage="workspace accessible labels and rotation";
+        onMain(()->{
+            View titleLabel=text(root(),"Quiz title");
+            expect(titleLabel!=null&&titleLabel.getLabelFor()==field(root(),"Enter quiz title").getId(),"associated title label");
+            expect(android.os.Build.VERSION.SDK_INT<28||titleLabel.isAccessibilityHeading(),"heading semantics");
+            expect(button(root(),"Tools")!=null&&button(root(),"Editor")!=null&&button(root(),"Files")!=null&&button(root(),"Review")!=null,"all workspace shortcuts");
+        });
+        tapApp("Tools");SystemClock.sleep(400);
+        captureScreen("teachmate-tools-screen.png");
+        try{
+            expect(ui.setRotation(UiAutomation.ROTATION_FREEZE_90),"rotate request");
+            long deadline=SystemClock.elapsedRealtime()+TIMEOUT;
+            while(SystemClock.elapsedRealtime()<deadline&&screen.getResources().getConfiguration().orientation!=android.content.res.Configuration.ORIENTATION_LANDSCAPE)SystemClock.sleep(200);
+            expect(screen.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE,"landscape configuration");
+            onMain(()->expect(field(root(),"Enter quiz title").getText().toString().equals("Synthetic test quiz"),"draft after rotation"));
+            expectLocked(false);
+            tapApp("Editor");SystemClock.sleep(400);captureScreen("teachmate-landscape-screen.png");
+        }finally{
+            ui.setRotation(UiAutomation.ROTATION_FREEZE_0);
+            long deadline=SystemClock.elapsedRealtime()+TIMEOUT;
+            while(SystemClock.elapsedRealtime()<deadline&&screen.getResources().getConfiguration().orientation!=android.content.res.Configuration.ORIENTATION_PORTRAIT)SystemClock.sleep(200);
+            ui.setRotation(UiAutomation.ROTATION_UNFREEZE);
+        }
+        expect(screen.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT,"portrait restored");
+        expectLocked(false);
+    }
     private void testPageRange()throws Exception{
         stage="long PDF wrapping and page range rendering";
         LessonDraft d=new LessonDraft();d.topic="Synthetic pagination test";
@@ -210,6 +283,20 @@ public final class OfflineSmokeRunner extends Instrumentation {
         try(java.io.OutputStream out=new java.io.FileOutputStream(new java.io.File(dir,"pagination-range.pdf"))){
             android.print.PageRange[] actual=PdfExport.write(pages,new android.print.PageRange[]{new android.print.PageRange(1,1)},out,null);
             expect(actual.length==1&&actual[0].getStart()==1&&actual[0].getEnd()==1,"selected range only");
+        }
+        for(PdfPaper.Size size:PdfPaper.Size.values())for(boolean landscape:new boolean[]{false,true}){
+            PdfPaper paper=new PdfPaper(size,landscape);
+            PdfExport.Spec nativePrint=PdfExport.Spec.print(PdfExport.attributes(paper));
+            expect(nativePrint.width==paper.width()&&nativePrint.height==paper.height(),"print and preview media dimensions "+paper.label());
+            PdfExport.Pages layout=PdfExport.layout(plan,PdfExport.Spec.paper(paper),null);
+            expect(layout.count()>1,"stress pages "+paper.label());
+            android.graphics.Bitmap preview=PdfExport.preview(layout,0,null);
+            try{expect(preview.getWidth()<=1441&&preview.getHeight()<=1441,"bounded preview bitmap");}
+            finally{preview.recycle();}
+            expect(PdfExport.pageText(layout,0).contains("Synthetic pagination test"),"text alternative first page");
+            try(java.io.OutputStream out=new java.io.FileOutputStream(new java.io.File(dir,paper.filename("paper-stress.pdf")))){
+                PdfExport.write(layout,new android.print.PageRange[]{android.print.PageRange.ALL_PAGES},out,null);
+            }
         }
     }
     private void tapApp(String name) { onMain(() -> button(root(), name).performClick()); }
@@ -741,10 +828,12 @@ public final class OfflineSmokeRunner extends Instrumentation {
                 String name=((Button)single).getText().toString().replace(" text"," Word");
                 expect(single.isEnabled()!=locked && button(root(),name).isEnabled()!=locked
                     && button(root(),name.replace(" Word"," PDF")).isEnabled()!=locked
+                    && button(root(),name.replace("Export ","Preview ").replace(" Word"," PDF")).isEnabled()!=locked
                     && button(root(),name.replace("Export ","Print ").replace(" Word","")).isEnabled()!=locked,"single text, Word, PDF and print review gate "+locked);
             } else expect(button(root(), "Export student text").isEnabled()!=locked && button(root(), "Export teacher text").isEnabled()!=locked
                 && button(root(), "Export student Word").isEnabled()!=locked && button(root(), "Export teacher Word").isEnabled()!=locked
                 && button(root(), "Export student PDF").isEnabled()!=locked && button(root(), "Export teacher PDF").isEnabled()!=locked
+                && button(root(), "Preview student PDF").isEnabled()!=locked && button(root(), "Preview teacher PDF").isEnabled()!=locked
                 && button(root(), "Print student copy").isEnabled()!=locked && button(root(), "Print teacher copy").isEnabled()!=locked,"paired text, Word, PDF and print review gate "+locked);
         });
     }
