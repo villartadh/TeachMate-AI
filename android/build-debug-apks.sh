@@ -44,13 +44,14 @@ ET.SubElement(test, "instrumentation", {a("name"): "org.teachmate.offline.Offlin
 ET.ElementTree(test).write(work / "test/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
 PY
 
-# Java 8 bytecode links exclusively to the chosen Android platform API.
+# Compile Java 8 language/standard APIs with JDK 17 stubs and Android API 35 classes.
+# D8 then desugars against Android runtime APIs; the app uses only Java 8 APIs available on API 26.
 mapfile -d '' main_sources < <(find "$root/app/src/main/java" -name '*.java' -print0 | sort -z)
 mapfile -d '' test_sources < <(find "$root/app/src/androidTest/java" -name '*.java' -print0 | sort -z)
-javac -source 8 -target 8 -bootclasspath "$jar" -encoding UTF-8 -g -Xlint:all -d "$work/main/classes" "${main_sources[@]}"
+javac --release 8 -classpath "$jar" -encoding UTF-8 -g -Xlint:all -d "$work/main/classes" "${main_sources[@]}"
 jar cf "$work/main/classes.jar" -C "$work/main/classes" .
 "$bt/d8" --debug --min-api 26 --lib "$jar" --output "$work/main/dex" "$work/main/classes.jar"
-javac -source 8 -target 8 -bootclasspath "$jar" -classpath "$work/main/classes.jar" -encoding UTF-8 -g -Xlint:all -d "$work/test/classes" "${test_sources[@]}"
+javac --release 8 -classpath "$jar:$work/main/classes.jar" -encoding UTF-8 -g -Xlint:all -d "$work/test/classes" "${test_sources[@]}"
 jar cf "$work/test/classes.jar" -C "$work/test/classes" .
 "$bt/d8" --debug --min-api 26 --lib "$jar" --classpath "$work/main/classes.jar" --output "$work/test/dex" "$work/test/classes.jar"
 
