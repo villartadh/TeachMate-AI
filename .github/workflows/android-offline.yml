@@ -34,23 +34,15 @@ jobs:
           javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/QuizDraft.java android/tests/QuizDraftContract.java
           java -cp "$classes" org.teachmate.offline.QuizDraftContract
           node --experimental-strip-types android/tests/desktop-interop.mjs "$classes"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-          cache-disabled: true
-      - name: Verify pinned Android SDK and compile debug APKs
+      - name: Compile both debug APKs with pinned Android SDK tools
         shell: bash
-        run: |
-          set -euo pipefail
-          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
-          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          gradle -p android --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+        run: bash android/build-debug-apks.sh "$RUNNER_TEMP/teachmate-built-apks"
       - name: Verify debug APK and offline permission boundary
         shell: bash
         run: |
           set -euo pipefail
           bt="$ANDROID_HOME/build-tools/35.0.0"
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          apk="$RUNNER_TEMP/teachmate-built-apks/app-debug.apk"
           "$bt/apksigner" verify --verbose --print-certs "$apk"
           "$bt/aapt" dump permissions "$apk" | tee "$RUNNER_TEMP/teachmate-apk-permissions.txt"
           if grep -E 'uses-permission|uses-implied-permission' "$RUNNER_TEMP/teachmate-apk-permissions.txt"; then
@@ -63,7 +55,7 @@ jobs:
           cp "$RUNNER_TEMP"/teachmate-apk-{permissions,badging}.txt "$RUNNER_TEMP/android-candidate/"
           cd "$RUNNER_TEMP/android-candidate"
           sha256sum TeachMate-AI-Offline-debug.apk > SHA256SUMS
-          printf 'source_commit=%s\nandroid_version=0.1.0-alpha.1\nbuild=debug; not release signed\n' "$GITHUB_SHA" > provenance.txt
+          printf 'source_commit=%s\nandroid_version=0.1.0-alpha.1\nbuild=SDK-only debug; not release signed\n' "$GITHUB_SHA" > provenance.txt
       - name: Preserve exact-source Android debug candidate
         uses: actions/upload-artifact@v4
         with:
@@ -75,7 +67,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TeachMate-Android-instrumentation-${{ github.sha }}
-          path: android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          path: ${{ runner.temp }}/teachmate-built-apks/app-debug-androidTest.apk
           if-no-files-found: error
           retention-days: 7
   emulator:

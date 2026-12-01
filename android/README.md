@@ -10,12 +10,14 @@ A distinct native Android client, initially limited to manual multiple-choice qu
 - In-memory session survives ordinary orientation changes; process death/exit can lose unsaved edits. Explicitly save a file before leaving. A failed user-selected file write may leave a partial file; current in-memory content remains.
 
 ## Build and acceptance
-JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3, compile/target SDK API 35, build-tools 35.0.0, min API 26. Gradle debug signing uses an ephemeral runner-managed test key; no production signing material. Build with `gradle -p android --no-daemon :app:assembleDebug`. No new app runtime libraries.
+JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3, compile/target SDK API 35, build-tools 35.0.0, min API 26. Build locally with `gradle -p android --no-daemon :app:assembleDebug` when repositories are available. The initial hosted run failed on Maven Central HTTP 429 before Android compilation, so the hosted gate uses preinstalled SDK tools and javac: `bash android/build-debug-apks.sh NEW_OUTPUT_DIR`. Both use throwaway debug signing; SDK-only builds create a temporary key and delete it, which is not production signing material. No new app runtime libraries. Gradle/Android lint is not run by the SDK-only gate.
 
-The dedicated branch workflow runs standalone Java contracts, exact desktop TypeScript interoperability, APK compile/lint/signature/no-permission checks, and separately the API 35 emulator with networking disabled (native launch, codec, question navigation/cancellation/URI refusal). Actual document-provider save/open confirmation, rotation and accessibility/device acceptance remain separate pending gates. Build/test status is only confirmed from the exact commit's completed run, not this README.
+The dedicated branch workflow runs standalone Java contracts, exact desktop TypeScript interoperability, SDK-only Java compilation, AAPT2 packaging, D8, alignment, debug signature and no-permission checks, and separately the API 35 emulator with networking disabled (native launch, codec, question navigation/cancellation/URI refusal). Actual document-provider save/open confirmation, rotation and accessibility/device acceptance remain separate pending gates. Build/test status is only confirmed from the exact commit's completed run, not this README.
 
 Official tooling and document picker references:
 - https://developer.android.com/build/releases/agp-8-7-0-release-notes
 - https://developer.android.com/training/data-storage/shared/documents-files
 
 Desktop Alpha.22 source and release markers are not modified by this Android branch.
+
+SDK tools: https://developer.android.com/tools/aapt2, https://developer.android.com/tools/d8, https://developer.android.com/tools/apksigner.
