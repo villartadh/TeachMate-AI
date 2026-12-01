@@ -1,0 +1,24 @@
+name: Physical Android trial harness contracts (no device or weights)
+on:
+  push:
+    branches: [dev/android-offline]
+    paths:
+      - 'labs/android-inference-trial/physical.py'
+      - 'labs/android-inference-trial/test_physical.py'
+      - 'labs/android-inference-trial/validate.py'
+      - 'labs/android-inference-trial/test_validate.py'
+      - '.github/workflows/android-device-trial-contract.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run local-only guards and simulated ADB orchestration contracts
+        run: |
+          python3 -m unittest discover -s labs/android-inference-trial -v
+          python3 -m py_compile labs/android-inference-trial/physical.py
