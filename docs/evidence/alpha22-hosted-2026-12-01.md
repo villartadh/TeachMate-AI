@@ -1,0 +1,12 @@
+# Alpha.22 hosted engineering and independent runtime archive verification — 2026-12-01
+
+Alpha.22 exact runtime 68fb0703447803630d5ae919381469fb0da1c45e, tree 4be1634a204f5e7f8db4b228879ee1ccc14c770a, run 46546607481 SUCCESS (Linux 142298889047, Windows 142300076660). 143 Node, 4 Redis, 14 Python; production audit reported zero vulnerabilities. Actual touch-emulated Chromium tested mobile navigation, viewport, manifest and decoded icons, no service worker; cross-version recovery PASS. Independently downloaded runtime artifacts 15439485247 (Linux, 1461 files) and 15439242231 (Windows, 1691 files), matched outer and inner checksums, CRC, exact inventory and all file hashes, clean source identity, manifest and PNG decoded sizes. No PWA installation, Android APK or physical acceptance inferred. Alpha.22 is the latest independently verified desktop runtime; Alpha.20 remains the latest verified complete handoff.
+
+| Platform | Artifact ID | Outer SHA-256 | Inner ZIP SHA-256 |
+|---|---:|---|---|
+| Linux | 15439485247 | 319d295e5d5398d04d35c2e9b0b0ca40a197a79bcdd818e18b74cb53542addb5 | ef610a5732653b464676395f3e3b21abe9584e097cbebe4ed49a2916822a6038 |
+| Windows | 15439242231 | 32d05dd511bca0704373e2d6b958fa54a160087fbc25c5eb24db0f650262ada6 | 26f0e9ba31641806926c586cce5b773842db0c4fb20b57b4b0c9de23fe52b550 |
+
+Artifacts expire 2026-12-15 UTC. Independent verification used downloaded ZIP bytes, exact inventory, CRC, sizes, SHA-256, source manifest, no symlinks/traversal and decoded PNGs from the archive. Actual app execution remains the exact hosted CI result. Main unchanged at 8d07ba3703d4ef7dcb942f57d36e2cb189dec51d; no public deployment, paid live calls or promotion. Prior handoff preserved.
+
+Native Android candidate 0.1.0-alpha.1 on separate branch `dev/android-offline` (exact source 05693702d46aa65b5f782a1b42a5c6b140d0551b, based on Alpha.22). Native manual offline multiple-choice editing, explicit private schema-1 draft open/save, 1–50 questions, strict bounded codec, no network or storage permission, no WebView and no paid provider. Local 34 Java contract assertions, three cross-platform round trips and five shared rejection fixtures PASS; hosted JDK 17/Node contract step PASS in run 46552271099. APK build and emulator smoke not yet verified; reconcile the exact run before claiming APK. Actual Android picker round trip, physical acceptance, expanded toolkit, library, review-gated export remain separate. Do not merge, deploy or promote. Hourly automation may continue authorized work by checking both development branches.
