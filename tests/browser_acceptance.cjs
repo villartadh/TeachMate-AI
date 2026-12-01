@@ -437,5 +437,58 @@ const exitWarning=page=>page.evaluate(()=>!window.dispatchEvent(new Event('befor
   console.log('PASS toolkit authoring guidance, mobile touch targets, dashboard guards, browser reload cancellation and beforeunload cleanup');
  }finally{await guardPage.close();}
 
+ // Portable private draft files recover partial content with no storage or provider call.
+ const recovery=await browser.newPage({viewport:{width:320,height:844},acceptDownloads:true});
+ let recoveryRequests=0;
+ await recovery.route('**/api/generate-*',r=>{recoveryRequests++;return r.abort();});
+ try{
+  for(const [kind,route,manualLabel,countLabel,titleLabel] of [
+   ['assessment','/assessment','Create blank quiz','Question count','Assessment title'],
+   ['worksheet','/worksheet','Create blank worksheet','Activity count','Worksheet title'],
+   ['reviewer','/reviewer','Create blank reviewer','Concept count','Reviewer title'],
+   ['rubric','/rubric','Create blank rubric','Criterion count','Rubric title']
+  ]){
+   await navigate(recovery,'http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
+   const before=await recovery.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await recovery.getByLabel('Topic',{exact:true}).fill('Draft file fixture');
+   await recovery.getByLabel('Learning competency').fill('Identify nouns');
+   await recovery.getByLabel(countLabel).fill('2');
+   if(kind==='rubric')await recovery.getByLabel('Performance task').fill('Explain noun types');
+   await recovery.getByRole('button',{name:manualLabel,exact:true}).click();
+   const title=recovery.getByLabel(titleLabel,{exact:true});
+   await title.fill('Unfinished teacher content');
+   await recovery.context().setOffline(true);
+   const waiting=recovery.waitForEvent('download');
+   await recovery.getByRole('button',{name:'Download draft file',exact:true}).click();
+   const download=await waiting;assert.equal(download.suggestedFilename(),'teachmate-'+kind+'-draft.json');
+   const payload=fs.readFileSync(await download.path());
+   const envelope=JSON.parse(payload);assert.equal(envelope.kind,kind);assert.equal(envelope.draft.title,'Unfinished teacher content');assert.equal(envelope.reviewed,undefined);
+   await recovery.context().setOffline(false);
+   await navigate(recovery,'http://127.0.0.1:3100'+route,{waitUntil:'networkidle'});
+   await recovery.context().setOffline(true);
+   const picker=recovery.getByLabel('Choose draft file',{exact:true});
+   const choose=buffer=>picker.setInputFiles({name:'draft.json',mimeType:'application/json',buffer});
+   await choose(payload);await recovery.getByRole('button',{name:'Restore draft',exact:true}).click();
+   assert.equal(await title.inputValue(),'Unfinished teacher content');
+   assert.equal(await recovery.getByRole('checkbox').isChecked(),false);
+   await title.fill('Keep existing edits');
+   await choose(Buffer.from(JSON.stringify({...envelope,reviewed:true})));
+   await recovery.getByText('Invalid or incompatible draft file. Current work is unchanged.',{exact:true}).waitFor();
+   assert.equal(await title.inputValue(),'Keep existing edits');
+   await choose(payload);await recovery.getByRole('button',{name:'Restore draft',exact:true}).waitFor();
+   recovery.once('dialog',d=>d.dismiss());
+   await recovery.getByRole('button',{name:'Restore draft',exact:true}).click();
+   assert.equal(await title.inputValue(),'Keep existing edits');
+   recovery.once('dialog',d=>d.accept());
+   await recovery.getByRole('button',{name:'Restore draft',exact:true}).click();
+   assert.equal(await title.inputValue(),'Unfinished teacher content');
+   assert.equal(await recovery.getByRole('checkbox').isChecked(),false);
+   assert.equal(await recovery.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before);
+   assert.ok(await recovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await recovery.context().setOffline(false);
+  }
+  assert.equal(recoveryRequests,0);
+  console.log('PASS private draft file download, fresh-page offline restore, invalid import refusal, replacement cancellation and no storage or provider requests');
+ }finally{await recovery.close();}
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {DraftTransfer} from "@/app/components/draft-transfer";
 import {AuthoringActions,ToolkitNavigation,confirmDraftReplacement} from "@/app/components/toolkit-actions";
 import {TeacherFields,teacherField} from "@/app/components/teacher-fields";
 import {blankRubric,parseRubric,parseRubricRequest,RUBRIC_MIN_CRITERIA,RUBRIC_MAX_CRITERIA,RUBRIC_SCORES,rubricMaximum,type Rubric} from "@/lib/rubric";
@@ -51,6 +52,7 @@ export default function RubricPage(){
     <AuthoringActions busy={busy} manualLabel="Create blank rubric" generateLabel="Generate rubric" onManual={createBlank}/>
    </fieldset>{error&&<p role="alert" className="mt-3 text-red-700">{error}</p>}
   </form>
+ <DraftTransfer kind="rubric" draft={draft} language={draftLanguage} busy={busy} onRestore={file=>{if(file.kind!=="rubric")return;setDraftLanguage(file.language);edit(file.draft);setError("");}}/>
   {draft&&<section className="mt-6 rounded-xl bg-white p-5 shadow">
    <div className="flex flex-wrap items-center justify-between gap-2">
     <h2 className="text-xl font-bold">Review rubric</h2>
