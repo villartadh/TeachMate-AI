@@ -14,6 +14,7 @@ public final class QuizReview {
     private static final Pattern EDGES = Pattern.compile("^" + WS + "+|" + WS + "+$");
     private static final Pattern RUN = Pattern.compile(WS + "+");
     private byte[] approved;
+    private QuizDraft approvedDraft;
 
     private static String trimmed(String value) { return EDGES.matcher(value).replaceAll(""); }
     private static String key(String value) {
@@ -42,11 +43,13 @@ public final class QuizReview {
         invalidate();
         if (problem(draft) != null) throw new IllegalArgumentException("Incomplete quiz");
         approved = draft.encode();
+        approvedDraft = draft;
     }
-    public void invalidate() { approved = null; }
+    public void invalidate() { approved = null; approvedDraft = null; }
     public boolean isReviewed() { return approved != null; }
     public boolean authorized(QuizDraft draft) {
         if (approved == null) return false;
+        if (draft != approvedDraft) { invalidate(); return false; }
         try {
             if (Arrays.equals(approved, draft.encode())) return true;
         } catch (IllegalArgumentException ignored) {}

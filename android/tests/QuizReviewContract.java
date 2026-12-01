@@ -59,7 +59,10 @@ public final class QuizReviewContract {
         QuizDraft restored = QuizDraft.decode(d.encode());
         QuizReview fresh = new QuizReview();
         refuses(fresh,restored);
-        check(g.authorized(restored));
+        check(!g.authorized(restored));
+        // Even byte-identical reopened data is a new draft and cannot inherit approval.
+        refuses(g,restored);
+        g.approve(d);
         d.language = "Filipino";
         refuses(g,d);
         g.approve(d);

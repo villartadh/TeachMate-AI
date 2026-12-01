@@ -186,16 +186,17 @@ public final class OfflineSmokeRunner extends Instrumentation {
     }
     private void selectDownloads() {
         AccessibilityNodeInfo root = waitNode(true, n -> true, "system document picker");
+        AccessibilityNodeInfo toolbar = findNode(root, n -> idEnds(n, ":id/toolbar"));
+        // Android 15 CREATE_DOCUMENT already opens Downloads on a fresh emulator.
+        // Its toolbar title is not a navigation item. Do not click it.
+        if (toolbar != null && findNode(toolbar, n -> label(n, "Downloads")) != null) return;
         AccessibilityNodeInfo menu = findNode(root, n -> desc(n).equalsIgnoreCase("Show roots")
             || desc(n).equalsIgnoreCase("Open navigation drawer") || desc(n).equalsIgnoreCase("Show navigation drawer"));
-        if (menu == null) {
-            expect(findNode(root, n -> label(n, "Downloads")) != null, "Downloads root or picker menu");
-            return;
-        }
+        expect(menu != null, "picker navigation menu");
         click(menu);
-        click(waitNode(true, n -> label(n, "Downloads"), "Downloads root"));
-        // Give the document provider time to load its children and close the navigation drawer.
-        SystemClock.sleep(500);
+        click(waitNode(true, n -> label(n, "Downloads") && !within(n, ":id/toolbar") && hasClickableAncestor(n), "clickable Downloads root"));
+        waitNode(true, n -> idEnds(n, ":id/toolbar") && findNode(n, child -> label(child, "Downloads")) != null, "Downloads toolbar after selection");
+        SystemClock.sleep(400);
     }
     private void clickAppDialog(String label) {
         click(waitNode(false, n -> label(n, label), "app dialog action " + label));
@@ -226,6 +227,18 @@ public final class OfflineSmokeRunner extends Instrumentation {
     }
     private static boolean label(AccessibilityNodeInfo node, String wanted) {
         return wanted.equalsIgnoreCase(String.valueOf(node.getText())) || wanted.equalsIgnoreCase(desc(node));
+    }
+    private static boolean idEnds(AccessibilityNodeInfo node, String ending) {
+        return node.getViewIdResourceName() != null && node.getViewIdResourceName().endsWith(ending);
+    }
+    private static boolean within(AccessibilityNodeInfo node, String ending) {
+        for (AccessibilityNodeInfo n = node; n != null; n = n.getParent()) if (idEnds(n, ending)) return true;
+        return false;
+    }
+    private static boolean hasClickableAncestor(AccessibilityNodeInfo node) {
+        for (AccessibilityNodeInfo n = node; n != null; n = n.getParent())
+            if (n.isClickable() && n.isEnabled()) return true;
+        return false;
     }
     private static String desc(AccessibilityNodeInfo node) { return String.valueOf(node.getContentDescription()); }
     private static void click(AccessibilityNodeInfo node) {
