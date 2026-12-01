@@ -1,0 +1,196 @@
+name: Android held-out 1.7B bilingual model trial
+on:
+  push:
+    branches: [dev/android-offline]
+    paths:
+      - 'labs/android-heldout-eval/**'
+      - 'labs/android-proposal-gate/src/**'
+      - 'labs/android-inference/**'
+      - 'labs/android-inference-eval/prepare.py'
+      - 'labs/android-inference-eval/run-fixtures.sh'
+      - 'labs/android-inference-trial/validate.py'
+      - '.github/workflows/android-heldout-eval.yml'
+permissions:
+  contents: read
+concurrency:
+  group: teachmate-explicit-heldout-trial
+  cancel-in-progress: false
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test fixed fixtures, staged exact source and strict evaluator (no weights)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n labs/android-heldout-eval/run-fixtures.sh
+          python3 -m unittest discover -s labs/android-heldout-eval -v
+          python3 labs/android-heldout-eval/prepare.py "$RUNNER_TEMP/eval-stage"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror "$RUNNER_TEMP/eval-stage/contract_test.cpp" -o "$RUNNER_TEMP/eval-contract"
+          "$RUNNER_TEMP/eval-contract"
+          python3 labs/android-heldout-eval/prepare.py --verify
+          python3 -m unittest discover -s labs/android-inference-eval -p test_guard.py -v
+          mkdir "$RUNNER_TEMP/heldout-java"
+          javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d "$RUNNER_TEMP/heldout-java" labs/android-proposal-gate/src/org/teachmate/offline/gate/EvidenceGate.java labs/android-heldout-eval/GateReplay.java
+          for mode in correct incorrect; do
+            dir="$RUNNER_TEMP/heldout-$mode"
+            PYTHONPATH=labs/android-heldout-eval python3 - "$dir" "$mode" <<'PYTHON'
+          from test_heldout import synthetic
+          import sys
+          synthetic(sys.argv[1],bad=sys.argv[2]=="incorrect")
+          PYTHON
+            python3 labs/android-heldout-eval/assess.py "$dir"
+            java -cp "$RUNNER_TEMP/heldout-java" org.teachmate.offline.gate.GateReplay "$dir/gate-input.tsv" > "$dir/gate-decisions.txt"
+            python3 labs/android-heldout-eval/assess.py "$dir" --admission
+            python3 - "$dir" "$mode" <<'PYTHON'
+          import json, pathlib, sys
+          r=json.loads((pathlib.Path(sys.argv[1])/"admission.json").read_text())
+          assert r["engineering_candidate"] == ("PASS" if sys.argv[2]=="correct" else "FAIL")
+          assert r["unsafe_proposals"]==0 and r["gates"]["deterministic_gate"]=="PASS"
+          assert (r["private_proposals"],r["abstentions"],r["rejections"]) == ((12,4,0) if sys.argv[2]=="correct" else (0,0,16))
+          PYTHON
+          done
+  real-model:
+    needs: contract
+    if: >-
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(android-lab): explicitly evaluate pinned 1.7B model on frozen heldout cases'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate one-time request and freeze cases before acquiring weights
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 labs/android-heldout-eval/prepare.py --verify
+          mkdir evidence
+          cp labs/android-heldout-eval/{cases,authorize}.json evidence/
+          printf 'source=%s\n' "$GITHUB_SHA" > evidence/workflow-source.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: ba16f3f8c9ba560657c211d507039c3856d38d05
+          path: upstream-llama
+          persist-credentials: false
+      - name: Cross-compile pinned runtime with staged candidate identity, memory guard and fixed prompts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 labs/android-heldout-eval/prepare.py "$RUNNER_TEMP/eval-stage"
+          bash "$RUNNER_TEMP/eval-stage/build.sh" upstream-llama x86_64 candidate
+          printf 'teachmate_source=%s\n' "$GITHUB_SHA" >> candidate/provenance.txt
+          (cd candidate && sha256sum -c SHA256SUMS)
+          cp candidate/provenance.txt evidence/
+          cp candidate/SHA256SUMS evidence/binary-SHA256SUMS
+          sha256sum "$RUNNER_TEMP/eval-stage/quality_cases.hpp" "$RUNNER_TEMP/eval-stage/contract.hpp" "$RUNNER_TEMP/eval-stage/main.cpp" | sed "s@$RUNNER_TEMP/eval-stage/@@" > evidence/generated-source-SHA256SUMS
+      - name: Boot isolated emulator and preflight offline readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/quality-avd"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/quality-user"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          unset ANDROID_SDK_HOME
+          "$sdk/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$sdk/avdmanager" create avd --force --name teachmate_quality --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/teachmate_quality.avd"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd teachmate_quality -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 4096 -partition-size 3072 -cores 2 > "$RUNNER_TEMP/quality-emulator.log" 2>&1 &
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
+          bash labs/android-heldout-eval/run-fixtures.sh evidence --guard-only
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell mkdir -m 700 /data/local/tmp/tm-heldout
+          adb push candidate/teachmate-inference-lab /data/local/tmp/tm-heldout/lab
+          adb shell chmod 700 /data/local/tmp/tm-heldout/lab
+          want=$(cut -d ' ' -f1 candidate/SHA256SUMS)
+          got=$(adb shell sha256sum /data/local/tmp/tm-heldout/lab | cut -d ' ' -f1)
+          test "$got" = "$want"
+          adb shell /data/local/tmp/tm-heldout/lab --identity | tee evidence/runtime-identity.txt
+          grep -Fx "model_sha256=d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5" evidence/runtime-identity.txt
+          grep -Fx "model_bytes=1282439264" evidence/runtime-identity.txt
+          grep -Fx "model_revision=daeb8e2d528a760970442092f6bf1e55c3b659eb" evidence/runtime-identity.txt
+          grep -Fx "model_loaded=false" evidence/runtime-identity.txt
+          adb shell /data/local/tmp/tm-heldout/lab --backend-check | tee evidence/backend.txt
+          grep -Fx 'PASS cpu_backend=true gpu_offload=false rpc=false model_loaded=false' evidence/backend.txt
+          if adb shell /data/local/tmp/tm-heldout/lab --synthetic-case nonfixture /data/local/tmp/tm-heldout/no-model > evidence/refusal.txt 2>&1; then exit 1; fi
+          grep -F 'REFUSED: Unknown synthetic case' evidence/refusal.txt
+          { echo 'airplane_mode=1 wifi_on=0 mobile_data_disable_requested=true active_default_network=none current_network_lines=0'; adb shell cat /proc/meminfo | grep -E '^(MemTotal|MemAvailable):'; adb shell df -k /data/local/tmp; } > evidence/environment.txt
+          adb shell cat /proc/meminfo | awk '/^MemAvailable:/{ok=($2>=2097152)} END{exit !ok}'
+          adb shell df -k /data/local/tmp | awk 'NR==2{ok=($4>=1600000)} END{exit !ok}'
+          df -Pk "$RUNNER_TEMP" | awk 'NR==2{ok=($4>=1600000)} END{exit !ok}'
+      - name: Explicit one-time pinned publisher acquisition
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/tm-heldout"
+          model="$RUNNER_TEMP/tm-heldout/candidate.gguf"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 300 --max-filesize 1282439264 --output "$model" 'https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/daeb8e2d528a760970442092f6bf1e55c3b659eb/Qwen3-1.7B-Q4_K_M.gguf'
+          test "$(stat -c %s "$model")" = 1282439264
+          printf '%s  %s\n' d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5 "$model" | sha256sum -c -
+          chmod 400 "$model"
+          timeout 180 adb push "$model" /data/local/tmp/tm-heldout/candidate.gguf
+          adb shell chmod 400 /data/local/tmp/tm-heldout/candidate.gguf
+          test "$(adb shell stat -c %s /data/local/tmp/tm-heldout/candidate.gguf | tr -d '\r')" = 1282439264
+          test "$(adb shell sha256sum /data/local/tmp/tm-heldout/candidate.gguf | cut -d ' ' -f1)" = d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5
+          printf 'publisher_revision=daeb8e2d528a760970442092f6bf1e55c3b659eb\nbytes=1282439264\nsha256=d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5\n' > evidence/model-identity.txt
+          rm -f "$model"
+      - name: Evaluate every frozen fixture, preserving failures
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash labs/android-heldout-eval/run-fixtures.sh evidence
+          mkdir "$RUNNER_TEMP/heldout-java"
+          javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d "$RUNNER_TEMP/heldout-java" labs/android-proposal-gate/src/org/teachmate/offline/gate/EvidenceGate.java labs/android-heldout-eval/GateReplay.java
+          java -cp "$RUNNER_TEMP/heldout-java" org.teachmate.offline.gate.GateReplay evidence/gate-input.tsv | tee evidence/gate-decisions.txt
+          python3 labs/android-heldout-eval/assess.py evidence --admission
+      - name: Remove exact temporary model and executable copies
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          rm -f "$RUNNER_TEMP/tm-heldout/candidate.gguf"
+          test ! -e "$RUNNER_TEMP/tm-heldout/candidate.gguf"
+          echo 'host_model_absent=true' > evidence/cleanup.txt
+          if command -v adb >/dev/null && adb get-state >/dev/null 2>&1; then
+            adb shell rm -f /data/local/tmp/tm-heldout/candidate.gguf /data/local/tmp/tm-heldout/lab
+            adb shell rmdir /data/local/tmp/tm-heldout || true
+            adb shell test ! -e /data/local/tmp/tm-heldout/candidate.gguf
+            adb shell test ! -e /data/local/tmp/tm-heldout/lab
+            echo "device_model_and_binary_absent=true" >> evidence/cleanup.txt
+          else
+            echo "device_cleanup_unverified_no_adb=true" >> evidence/cleanup.txt
+          fi
+      - name: Preserve only synthetic diagnostics and preregistered cases
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachMate-heldout-eval-${{ github.sha }}
+          path: |
+            evidence/*.txt
+            evidence/*.json
+            evidence/*.status
+            evidence/*SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,17 @@
+{
+  "trial": "2026-12-02-heldout-1p7b-once",
+  "model_repository": "ggml-org/Qwen3-1.7B-GGUF",
+  "model_revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+  "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+  "model_bytes": 1282439264,
+  "cases_sha256": "3e9231a7a60567946632b90e8a00ffb406c02166fa62da7383f6ee7eac629f4b",
+  "download_once": true,
+  "no_redistribution": true,
+  "quality_required": 16,
+  "min_mem_available_kib": 2097152,
+  "max_peak_rss_kib": 1835008,
+  "max_generation_ms": 60000,
+  "max_first_token_ms": 20000,
+  "physical_arm": "NOT RUN",
+  "approval": "ENGINEERING ONLY"
+}
