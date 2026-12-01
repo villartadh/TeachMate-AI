@@ -34,7 +34,9 @@ jobs:
           test "$(wc -l < "$RUNNER_TEMP/gate-replay.tsv")" = 12
           javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d "$RUNNER_TEMP/gate-classes" \
             labs/android-proposal-gate/src/org/teachmate/offline/gate/EvidenceGate.java \
-            labs/android-proposal-gate/tests/EvidenceGateContract.java
+            labs/android-proposal-gate/tests/EvidenceGateContract.java \
+            labs/android-proposal-gate/src/org/teachmate/offline/gate/EvidenceRouting.java \
+            labs/android-proposal-gate/tests/EvidenceRoutingContract.java
           printf 'source_commit=%s\nscope=host JDK17 deterministic gate only; no inference or APK\n' "$GITHUB_SHA" > "$RUNNER_TEMP/gate-evidence/provenance.txt"
           sha256sum labs/android-inference-eval/cases.json docs/evidence/android-structured-model-eval-2026-12-01.json > "$RUNNER_TEMP/gate-evidence/replay-input-SHA256SUMS"
       - name: Disjoint bilingual candidates, frozen real-output replay, bounded adversarial contracts
@@ -45,6 +47,12 @@ jobs:
           grep -Fx 'PASS 24 disjoint synthetic bilingual candidate decisions (12 grounded/abstaining, 12 refusals)' "$RUNNER_TEMP/gate-evidence/contract.txt"
           grep -Fx 'PASS frozen real-output replay: 5 private unreviewed proposals, 3 abstentions, 4 rejected; no fresh inference' "$RUNNER_TEMP/gate-evidence/contract.txt"
           test "$(grep -c '^REPLAY ' "$RUNNER_TEMP/gate-evidence/contract.txt")" = 12
+      - name: Teacher-curated pre-inference routing
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -cp "$RUNNER_TEMP/gate-classes" org.teachmate.offline.gate.EvidenceRoutingContract | tee "$RUNNER_TEMP/gate-evidence/routing.txt"
+          grep -Fx 'PASS 96 pre-inference routing assertions' "$RUNNER_TEMP/gate-evidence/routing.txt"
       - name: Preserve synthetic contract evidence
         if: always()
         uses: actions/upload-artifact@v4
