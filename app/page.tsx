@@ -48,7 +48,11 @@ export default function Home(){
       </section>
       <aside aria-labelledby="save-heading" className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
         <h2 id="save-heading" className="font-semibold">Keep your work safe</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">The Lesson Library stores lessons in this browser only. Other teaching tool drafts are not saved to the Library; export them before leaving. Keep backups private and review materials for accuracy and curriculum suitability.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-600">The Lesson Library stores lessons in this browser only. Other teaching tool drafts are not saved to the Library; download a private draft file to reopen unfinished work or export the reviewed material before leaving. Keep backups private and review materials for accuracy and curriculum suitability.</p>
+      </aside>
+      <aside aria-labelledby="mobile-heading" className="mt-4 rounded-xl border border-slate-200 bg-white p-5">
+        <h2 id="mobile-heading" className="font-semibold">Using TeachMate on mobile</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">On a supported browser and trusted secure address, you may be able to add TeachMate to your home screen. The app still needs its authorized server; this is not an Android installer or a fully offline app. The desktop local address only works on that computer. Do not expose the local server to the internet.</p>
       </aside>
     </div>
   </main>;

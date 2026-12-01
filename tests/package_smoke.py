@@ -70,7 +70,7 @@ def smoke(directory):
                 assets = set(html.unescape(x) for x in re.findall(r'(?:src|href)="(/_next/static/[^"]+)"', page))
                 if not assets:
                     raise RuntimeError("No generated static asset references found")
-                for asset in assets | {"/globe.svg"}:
+                for asset in assets | {"/globe.svg", "/manifest.webmanifest", "/icons/teachmate-192.png", "/icons/teachmate-512.png"}:
                     with urllib.request.urlopen(BASE + asset, timeout=10) as response:
                         if response.status != 200 or not response.read():
                             raise RuntimeError("Portable asset missing")

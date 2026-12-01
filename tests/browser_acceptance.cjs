@@ -490,5 +490,43 @@ const exitWarning=page=>page.evaluate(()=>!window.dispatchEvent(new Event('befor
   assert.equal(recoveryRequests,0);
   console.log('PASS private draft file download, fresh-page offline restore, invalid import refusal, replacement cancellation and no storage or provider requests');
  }finally{await recovery.close();}
+ // Mobile browser emulation uses touch events, not desktop resize alone.
+ const touch=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:2,isMobile:true,hasTouch:true,acceptDownloads:true});
+ try{
+  await navigate(touch,'http://127.0.0.1:3100/',{waitUntil:'networkidle'});
+  const manifestURL=await touch.locator('link[rel="manifest"]').getAttribute('href');
+  assert.equal(manifestURL,'/manifest.webmanifest');
+  const manifestResponse=await touch.request.get('http://127.0.0.1:3100'+manifestURL);
+  assert.ok(manifestResponse.ok());const manifest=await manifestResponse.json();
+  assert.equal(manifest.id,'/');assert.equal(manifest.start_url,'/');assert.equal(manifest.scope,'/');assert.equal(manifest.display,'standalone');
+  assert.equal(manifest.name,'TeachMate AI');assert.equal(manifest.icons.length,2);
+  for(const size of [192,512]){
+   const icon=manifest.icons.find(i=>i.sizes===size+'x'+size);
+   assert.equal(icon.type,'image/png');assert.equal(icon.purpose,'any');
+   const response=await touch.request.get('http://127.0.0.1:3100'+icon.src);
+   assert.ok(response.ok());const png=await response.body();
+   assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+   assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size);
+   assert.ok(await touch.evaluate(async ({src,size})=>{const image=new Image();image.src=src;await image.decode();return image.naturalWidth===size&&image.naturalHeight===size;},{src:icon.src,size}));
+  }
+  assert.ok(await touch.evaluate(()=>matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0));
+  const viewport=await touch.locator('meta[name="viewport"]').getAttribute('content');
+  assert.match(viewport,/width=device-width/);assert.match(viewport,/viewport-fit=cover/);assert.doesNotMatch(viewport,/user-scalable=no|maximum-scale=1(?:,|$)/);
+  assert.equal(await touch.evaluate(async()=>('serviceWorker' in navigator)?(await navigator.serviceWorker.getRegistrations()).length:0),0);
+  assert.ok(await touch.getByRole('heading',{name:'Using TeachMate on mobile',exact:true}).isVisible());
+  for(const [action,route] of [['Create Lesson','/lesson-planner'],['Create Quiz','/assessment'],['Create Worksheet','/worksheet'],['Create Reviewer','/reviewer'],['Create Rubric','/rubric'],['Open saved lessons','/lesson-library']]){
+   await touch.getByRole('link',{name:action,exact:true}).tap();
+   await touch.waitForURL('**'+route);
+   assert.ok(await touch.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(route!=='/lesson-library'){
+    const topic=touch.getByLabel('Topic',{exact:true});
+    assert.ok(await topic.isVisible());assert.ok(await topic.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16));
+   }
+   await touch.getByRole('link',{name:'Dashboard',exact:true}).tap();
+   await touch.waitForURL('http://127.0.0.1:3100/');
+   await touch.getByRole('heading',{name:'Teaching tools',exact:true}).waitFor();
+  }
+  console.log('PASS mobile touch navigation, viewport, manifest, decoded app icons and no service worker');
+ }finally{await touch.close();}
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
