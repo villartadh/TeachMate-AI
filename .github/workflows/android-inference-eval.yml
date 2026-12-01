@@ -22,6 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          bash -n labs/android-inference-eval/run-fixtures.sh
           python3 -m unittest discover -s labs/android-inference-eval -v
           python3 labs/android-inference-eval/prepare.py "$RUNNER_TEMP/eval-stage"
           g++ -std=c++17 -O2 -Wall -Wextra -Werror "$RUNNER_TEMP/eval-stage/contract_test.cpp" -o "$RUNNER_TEMP/eval-contract"
@@ -29,7 +30,7 @@ jobs:
   real-model:
     needs: contract
     if: >-
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(android-lab): explicitly evaluate structured bilingual model quality'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(android-lab): explicitly retry structured bilingual model quality after offline guard correction'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -45,7 +46,7 @@ jobs:
           import json,hashlib
           root=Path('labs/android-inference-eval')
           a=json.loads((root/'authorize.json').read_text())
-          assert a == {'trial':'2026-12-01-explicit-quality-proof-1','purpose':'One-time offline x86_64 structured bilingual source QA; no app integration','cases_sha256':'9c8d0ce0f7d4997ecf8af0977ce16ffb4e15b1a97bee62f1de2d74d2d8b498f6','model_bytes':639446688,'model_sha256':'9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031','download_once':True,'no_redistribution':True}
+          assert a == {'trial':'2026-12-01-explicit-quality-proof-2','purpose':'One-time offline x86_64 structured bilingual source QA; no app integration','cases_sha256':'9c8d0ce0f7d4997ecf8af0977ce16ffb4e15b1a97bee62f1de2d74d2d8b498f6','model_bytes':639446688,'model_sha256':'9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031','download_once':True,'no_redistribution':True}
           assert hashlib.sha256((root/'cases.json').read_bytes()).hexdigest()==a['cases_sha256']
           PY
           mkdir evidence
@@ -87,11 +88,7 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd teachmate_quality -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 4096 -partition-size 3072 -cores 2 > "$RUNNER_TEMP/quality-emulator.log" 2>&1 &
           timeout 240 adb wait-for-device
           timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
-          adb shell cmd connectivity airplane-mode enable
-          adb shell svc wifi disable
-          adb shell svc data disable
-          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-          test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
+          bash labs/android-inference-eval/run-fixtures.sh evidence --guard-only
           test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
           adb shell mkdir -m 700 /data/local/tmp/tm-quality
@@ -122,23 +119,14 @@ jobs:
           timeout 120 adb push "$model" /data/local/tmp/tm-quality/candidate.gguf
           adb shell chmod 400 /data/local/tmp/tm-quality/candidate.gguf
           test "$(adb shell stat -c %s /data/local/tmp/tm-quality/candidate.gguf | tr -d '\r')" = 639446688
+          test "$(adb shell sha256sum /data/local/tmp/tm-quality/candidate.gguf | cut -d ' ' -f1)" = 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031
           printf 'publisher_revision=23749fefcc72300e3a2ad315e1317431b06b590a\nbytes=639446688\nsha256=9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031\n' > evidence/model-identity.txt
           rm -f "$model"
       - name: Evaluate every frozen fixture, preserving failures
         shell: bash
         run: |
           set -euo pipefail
-          ids=$(python3 -c 'import json; print("\n".join(c["id"] for c in json.load(open("labs/android-inference-eval/cases.json"))))')
-          for case in $ids; do
-            [[ "$case" =~ ^quality_(en|fil)_[a-z]+$ ]]
-            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-            test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
-            code=0
-            timeout 210 adb shell "/data/local/tmp/tm-quality/lab --synthetic-case $case /data/local/tmp/tm-quality/candidate.gguf" > "evidence/$case.txt" 2>&1 || code=$?
-            printf '%s\n' "$code" > "evidence/$case.status"
-            printf '%s exit=%s\n' "$case" "$code"
-          done
-          python3 labs/android-inference-eval/assess.py evidence
+          bash labs/android-inference-eval/run-fixtures.sh evidence
       - name: Remove exact temporary model and executable copies
         if: always()
         shell: bash
