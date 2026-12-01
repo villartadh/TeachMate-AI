@@ -12,14 +12,14 @@ out="$3"
 [[ -z "$(git -C "$engine" status --porcelain --untracked-files=all)" ]]
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 : "${sdk:?Android SDK required}"
-ndk="$sdk/ndk/29.0.13113456"
-cmake="$sdk/cmake/3.31.6/bin/cmake"
-ninja="$sdk/cmake/3.31.6/bin/ninja"
+ndk="$sdk/ndk/29.0.14206865"
+cmake="$sdk/cmake/3.31.5/bin/cmake"
+ninja="$sdk/cmake/3.31.5/bin/ninja"
 test -f "$ndk/build/cmake/android.toolchain.cmake"
 test -x "$cmake"
 test -x "$ninja"
-grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*29\.0\.13113456$' "$ndk/source.properties"
-"$cmake" --version | head -1 | grep -Fx 'cmake version 3.31.6'
+grep -E '^Pkg.Revision[[:space:]]*=[[:space:]]*29\.0\.14206865$' "$ndk/source.properties"
+"$cmake" --version | head -1 | grep -Fx 'cmake version 3.31.5'
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -49,5 +49,5 @@ while IFS= read -r -d '' notice; do
   dest="$out/notices/${notice#"$engine/"}"
   mkdir -p "$(dirname "$dest")"; cp "$notice" "$dest"
 done < <(find "$engine/vendor" -type f \( -iname 'license*' -o -iname 'notice*' -o -iname 'copying*' \) -print0)
-printf 'engine_commit=%s\nabi=%s\nandroid_api_min=28\nndk=29.0.13113456\ncmake=3.31.6\nmodel_bundled=false\nbuild=isolated engineering lab; not APK or release\n' "$(git -C "$engine" rev-parse HEAD)" "$abi" > "$out/provenance.txt"
+printf 'engine_commit=%s\nabi=%s\nandroid_api_min=28\nndk=29.0.14206865\ncmake=3.31.5\nmodel_bundled=false\nbuild=isolated engineering lab; not APK or release\n' "$(git -C "$engine" rev-parse HEAD)" "$abi" > "$out/provenance.txt"
 (cd "$out" && sha256sum teachmate-inference-lab > SHA256SUMS)

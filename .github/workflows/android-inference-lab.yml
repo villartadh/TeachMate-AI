@@ -41,11 +41,13 @@ jobs:
           ref: ba16f3f8c9ba560657c211d507039c3856d38d05
           path: upstream-llama
           persist-credentials: false
-      - name: Install exact Android compiler and CMake
+      - name: Verify exact preinstalled stable Android compiler and CMake
         shell: bash
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;29.0.13113456' 'cmake;3.31.6'
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake"
+          test -x "$ANDROID_HOME/cmake/3.31.5/bin/cmake"
+          test -x "$ANDROID_HOME/cmake/3.31.5/bin/ninja"
       - name: Cross-compile CPU-only executable (not linked to APK)
         shell: bash
         run: |
