@@ -6,7 +6,7 @@ public final class OfflineTemplateContract {
     private static int checks;
     static void check(boolean pass,String desc){if(!pass)throw new AssertionError(desc);checks++;}
     static void reject(Runnable r){try{r.run();}catch(IllegalArgumentException|IllegalStateException expected){checks++;return;}throw new AssertionError("Unexpected success");}
-    static OfflineTemplates.Proposal create(String kind,String topic,String lang,int n){
+    static DraftProposal create(String kind,String topic,String lang,int n){
         return OfflineTemplates.create(kind,topic,lang,n,"Grade 6","Science","DLL","Mixed readiness; use picture cards.");
     }
     public static void main(String[] args)throws Exception{
@@ -14,7 +14,7 @@ public final class OfflineTemplateContract {
             for(String lang:new String[]{"English","Filipino"}){
                 for(int count=OfflineTemplates.minimum(kind);count<=OfflineTemplates.maximum(kind);count++){
                     String topic="  Water cycle 🌊  ";
-                    OfflineTemplates.Proposal p=create(kind,topic,lang,count);
+                    DraftProposal p=create(kind,topic,lang,count);
                     TeachingDraft d=p.newDraft();
                     check(d.kind().equals(kind)&&d.getTitle().equals("Water cycle 🌊")&&d.getLanguage().equals(lang)&&d.itemCount()==count,"topic/language/size");
                     check(d.reviewProblem()!=null,"never complete without teacher input");
@@ -72,7 +72,7 @@ public final class OfflineTemplateContract {
         QuizDraft prior=new QuizDraft();prior.title="Reviewed old draft";prior.items.get(0).question="Teacher question";
         prior.items.get(0).choices[0]="One";prior.items.get(0).choices[1]="Two";prior.items.get(0).choices[2]="Three";prior.items.get(0).choices[3]="Four";prior.items.get(0).answer=1;
         ReviewGate gate=new ReviewGate();gate.approve(prior);byte[] before=prior.encode();
-        OfflineTemplates.Proposal proposal=create("assessment","New topic","Filipino",3);
+        DraftProposal proposal=create("assessment","New topic","Filipino",3);
         check(gate.authorized(prior)&&Arrays.equals(prior.encode(),before),"opening/previewing does not affect reviewed draft");
         reject(()->create("assessment","","English",3));check(gate.authorized(prior),"invalid proposal retains prior authorization");
         TeachingDraft applied=proposal.newDraft();check(!gate.authorized(applied),"replacement not reviewed");

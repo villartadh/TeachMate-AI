@@ -141,12 +141,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             onMain(() -> expect(field(root(), "Enter quiz title").getText().toString().equals("Synthetic test quiz"), "invalid import preserves title"));
             stage = "real picker cancellation";
             onMain(() -> button(root(), "Open private quiz draft").performClick());
-            waitNode(true, node -> true, "open system picker");
-            for (int i = 0; i < 3 && !statusStarts("File operation cancelled;"); i++) {
-                expect(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK), "system back");
-                SystemClock.sleep(400);
-            }
-            waitStatus("File operation cancelled;");
+            cancelDocumentPicker();
             expectLocked(false);
             exerciseLibrary();
             exerciseWorksheet();
@@ -154,7 +149,8 @@ public final class OfflineSmokeRunner extends Instrumentation {
             exerciseLesson();
             testPageRange();
             exerciseTemplates();
-            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels, offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
+            exerciseSources();
+            result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels, offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock, teacher source extraction for five tools, five actual private source saves, source answer isolation and review\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_FAIL stage=" + stage + ": " + error
@@ -772,7 +768,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
     }
     private void saveNamedTemplate(String filename){
         tapApp("Save private draft (.json)");selectDownloads();
-        String tool=filename.substring("template-".length(),filename.length()-".json".length());
+        String tool=filename.substring(filename.indexOf('-')+1,filename.length()-".json".length());
         String suggested="teachmate-"+tool+"-draft";
         // Match the observed app-suggested filename on an editable DocumentsUI control;
         // provider resource IDs vary across API images.
@@ -840,6 +836,96 @@ public final class OfflineSmokeRunner extends Instrumentation {
         review(true);expectLocked(false);
         onMain(()->field(root(),"Enter quiz title").setText("Edited template"));
         expectLocked(true);
+    }
+    private static final String SOURCE_PAIRS="Water | A liquid used by living things.\nAir | A mixture of gases.\nSoil | Material that supports many plants.\nSunlight | Light from the sun.";
+    private static final String RUBRIC_PAIRS="Accuracy | Explains each fact correctly.\nClarity | Uses clear language.\nCompleteness | Covers all supplied concepts.\nOrganization | Arranges ideas logically.";
+    private void sourceField(String hint,String value){
+        Predicate<AccessibilityNodeInfo> match=n->n.isEditable()&&hint.equals(String.valueOf(n.getHintText()));
+        // Scroll the form if the input falls outside the current dialog viewport.
+        for(int i=0;i<4;i++){
+            AccessibilityNodeInfo root=ui.getRootInActiveWindow();
+            if(root!=null&&"org.teachmate.offline".equals(String.valueOf(root.getPackageName()))){
+                if(findNode(root,match)!=null)break;
+                AccessibilityNodeInfo scroll=findNode(root,n->n.isScrollable()&&"android.widget.ScrollView".equals(String.valueOf(n.getClassName())));
+                if(scroll!=null)scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            }
+            SystemClock.sleep(350);
+        }
+        putText(false,match,value,hint);
+    }
+    private void startSource(String tool,String rows,boolean filipino){
+        tapApp("Draft from teacher source");
+        waitNode(false,n->label(n,"Teacher source · "+tool),"teacher source input");
+        sourceField("Enter source topic","Synthetic source "+tool);
+        if(filipino){clickAppDialog("English");clickAppDialog("Filipino");}
+        sourceField("Enter teacher source pairs",rows);
+    }
+    private void previewSource(){
+        clickAppDialog("Preview source draft");
+        waitNode(false,n->label(n,"Review source proposal"),"source proposal dialog");
+    }
+    private void applySource(){
+        clickAppDialog("Apply source draft");waitStatus("Source draft applied.");expectLocked(true);
+    }
+    private void saveSourceText(String copy){
+        tapApp("Export "+copy+" text");selectDownloads();
+        String suggested="teachmate-"+copy+"-quiz";
+        String filename="source-"+copy+"-quiz.txt";
+        putText(true,n->label(n,suggested+".txt")||label(n,suggested),filename,"source "+copy+" filename");
+        waitNode(true,n->n.isEditable()&&(label(n,filename)||label(n,filename.substring(0,filename.length()-4))),"edited source output name");
+        clickReady(true,n->label(n,"Save")&&idEnds(n,":id/button1"),"save source text");
+        waitStatus(("student".equals(copy)?"Student":"Teacher")+" text saved;");
+    }
+    private void exerciseSources()throws Exception{
+        stage="source quiz malformed input and cancelled preview preserve reviewed draft";
+        review(true);expectLocked(false);
+        startSource("quiz","Water | A liquid used by living things.",false);
+        clickAppDialog("Preview source draft");
+        waitNode(false,n->label(n,"Teacher source · quiz"),"invalid source retains input");
+        clickAppDialog("Cancel");checkToolTitle("quiz","Edited template");expectLocked(false);
+        startSource("quiz",SOURCE_PAIRS,false);
+        captureTemplateScreen("Teacher source · quiz","teachmate-source-input.png");
+        previewSource();captureTemplateScreen("Review source proposal","teachmate-source-quiz-preview.png");
+        clickAppDialog("Cancel");checkToolTitle("quiz","Edited template");expectLocked(false);
+        stage="source quiz apply, exact private save, explicit review and separated answer key";
+        startSource("quiz",SOURCE_PAIRS,false);previewSource();applySource();
+        checkToolTitle("quiz","Synthetic source quiz");
+        onMain(()->{
+            expect(field(root(),"Enter a question").getText().toString().contains("Water"),"question from source concept");
+            expect(field(root(),"Choice A").getText().toString().equals("A liquid used by living things."),"choice from source fact");
+            expect(answerSpinner().getSelectedItemPosition()==1,"first proposed answer A");
+        });
+        saveNamedTemplate("source-quiz.json");
+        review(true);expectLocked(false);
+        saveSourceText("student");saveSourceText("teacher");expectLocked(false);
+        onMain(()->field(root(),"Enter quiz title").setText("Edited source quiz"));expectLocked(true);
+        for(String name:new String[]{"worksheet","reviewer","rubric"}){
+            stage="source "+name+" preview, apply, lock and private save";
+            tapApp("Open "+name+" maker");clickAppDialog("Switch");waitStatus("Blank "+name+" ready.");
+            startSource(name,"rubric".equals(name)?RUBRIC_PAIRS:SOURCE_PAIRS,"reviewer".equals(name));
+            previewSource();applySource();checkToolTitle(name,"Synthetic source "+name);
+            onMain(()->{
+                if(name.equals("worksheet"))expect(field(root(),"Enter expected answer").getText().toString().equals("A liquid used by living things."),"worksheet key source");
+                else if(name.equals("reviewer"))expect(field(root(),"Enter explanation").getText().toString().equals("A liquid used by living things."),"reviewer exact explanation");
+                else expect(field(root(),"Descriptor (4 points)").getText().toString().equals("Explains each fact correctly."),"rubric source descriptor");
+            });
+            saveNamedTemplate("source-"+name+".json");
+            if(name.equals("rubric")){tapApp("Review completed rubric");clickAppDialog("OK");expectLocked(true);}
+            else toolReview(name);
+        }
+        stage="source lesson retains metadata, source facts and missing competency";
+        resumeSnapshot("1. Synthetic lesson · 12 sections · English");checkToolTitle("lesson","Synthetic lesson");
+        startSource("lesson",SOURCE_PAIRS,true);
+        sourceField("Enter general learner context","Mixed readiness.");
+        previewSource();captureTemplateScreen("Review source proposal","teachmate-source-lesson-preview.png");
+        applySource();checkToolTitle("lesson","Synthetic source lesson");
+        onMain(()->{
+            expect(lessonSpinner("Grade 4").getSelectedItemPosition()==2,"source grade preserved");
+            expect(lessonSpinner("ILAW").getSelectedItemPosition()==1,"source format preserved");
+            expect(field(root(),"Enter lesson section").getText().length()==0,"source competency deliberately unset");
+        });
+        tapApp("Review completed lesson");clickAppDialog("OK");waitStatus("Learning Competency:");expectLocked(true);
+        saveNamedTemplate("source-lesson.json");
     }
     private void verifyRestart() {
         stage = "new process persistent mixed on-device library";
@@ -949,12 +1035,18 @@ public final class OfflineSmokeRunner extends Instrumentation {
     }
     private void cancelWordPicker(String name) {
         tapApp(name);
-        waitNode(true,n -> true,"Word document picker");
-        for(int i=0;i<3 && !statusStarts("File operation cancelled;");i++){
-            expect(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK),"Word picker back");
-            SystemClock.sleep(400);
+        cancelDocumentPicker();expectLocked(false);
+    }
+    private void cancelDocumentPicker(){
+        waitNode(true,n->true,"system document picker");
+        // Never send additional Back into TeachMate while waiting for its result callback.
+        for(int i=0;i<3;i++){
+            AccessibilityNodeInfo root=ui.getRootInActiveWindow();
+            if(root==null||!String.valueOf(root.getPackageName()).contains("documentsui"))break;
+            expect(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK),"document picker back");
+            SystemClock.sleep(900);
         }
-        waitStatus("File operation cancelled;");expectLocked(false);
+        waitStatus("File operation cancelled;");
     }
     private void saveWithPicker(String appButton, String expectedStatus) {
         onMain(() -> button(root(), appButton).performClick());

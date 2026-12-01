@@ -1,7 +1,5 @@
 package org.teachmate.offline;
 
-import java.util.Arrays;
-
 /** Deterministic teacher-editable scaffolds, not inference or curriculum/answer generation. */
 public final class OfflineTemplates {
     public static final int TOPIC_MAX=120, CONTEXT_MAX=500, MAX_ITEMS=4;
@@ -9,20 +7,7 @@ public final class OfflineTemplates {
     public static int minimum(String kind){return "rubric".equals(kind)?2:"lesson".equals(kind)?12:1;}
     public static int maximum(String kind){return "lesson".equals(kind)?12:MAX_ITEMS;}
 
-    /** Independent immutable private bytes. Each application gets a fresh validated draft. */
-    public static final class Proposal {
-        private final byte[] snapshot;
-        private Proposal(TeachingDraft draft){
-            byte[] encoded=draft.encode();
-            TeachingDraft copy=TeachingDraft.decode(encoded);
-            if(!draft.kind().equals(copy.kind())||!Arrays.equals(encoded,copy.encode())||copy.reviewProblem()==null)
-                throw new IllegalArgumentException("Invalid or unexpectedly classroom-ready template");
-            snapshot=encoded.clone();
-        }
-        public TeachingDraft newDraft(){return TeachingDraft.decode(snapshot.clone());}
-        public String preview(){return describe(newDraft());}
-    }
-    private static String safe(String raw,int max,boolean multiline){
+    static String safe(String raw,int max,boolean multiline){
         String value=QuizDraft.checkedText(raw,max);
         for(int i=0;i<value.length();i++){
             char c=value.charAt(i);
@@ -32,7 +17,7 @@ public final class OfflineTemplates {
         }
         return QuizReview.trimmed(value);
     }
-    public static Proposal create(String kind,String topic,String language,int count,
+    public static DraftProposal create(String kind,String topic,String language,int count,
                                   String grade,String subject,String format,String context){
         if(kind==null)throw new IllegalArgumentException("Unsupported template tool");
         String name=safe(topic,TOPIC_MAX,false), learner=safe(context,CONTEXT_MAX,true);
@@ -129,39 +114,6 @@ public final class OfflineTemplates {
             default:throw new IllegalArgumentException("Unsupported template tool");
         }
         draft.setTitle(name);draft.setLanguage(language);
-        return new Proposal(draft);
-    }
-    private static String visible(String value){return value.isEmpty()?"[teacher must complete]":value;}
-    private static void line(StringBuilder b,String label,String value){b.append(label).append(": ").append(visible(value)).append('\n');}
-    /** Full human-readable proposal, not a classroom export or private library write. */
-    private static String describe(TeachingDraft d){
-        StringBuilder b=new StringBuilder();
-        line(b,"Title / topic",d.getTitle());line(b,"Language",d.getLanguage());
-        if(d instanceof QuizDraft){
-            QuizDraft q=(QuizDraft)d;
-            for(int i=0;i<q.items.size();i++){
-                QuizDraft.Item item=q.items.get(i);b.append('\n');line(b,"Question "+(i+1),item.question);
-                for(int j=0;j<4;j++)line(b,"Choice "+(char)('A'+j),item.choices[j]);
-                line(b,"Correct answer","");
-            }
-        }else if(d instanceof WorksheetDraft){
-            WorksheetDraft w=(WorksheetDraft)d;line(b,"Instructions",w.instructions);
-            for(int i=0;i<w.items.size();i++){b.append('\n');line(b,"Activity "+(i+1),w.items.get(i).activity);line(b,"Expected answer",w.items.get(i).answer);}
-        }else if(d instanceof ReviewerDraft){
-            ReviewerDraft r=(ReviewerDraft)d;line(b,"Overview",r.overview);
-            for(int i=0;i<r.items.size();i++){b.append('\n');line(b,"Concept "+(i+1),r.items.get(i).concept);line(b,"Explanation",r.items.get(i).explanation);}
-        }else if(d instanceof RubricDraft){
-            RubricDraft r=(RubricDraft)d;line(b,"Instructions",r.instructions);
-            for(int j=0;j<4;j++)line(b,"Level "+(4-j),r.levels[j]);
-            for(int i=0;i<r.criteria.size();i++){b.append('\n');line(b,"Criterion "+(i+1),r.criteria.get(i).name);
-                for(int j=0;j<4;j++)line(b,"Descriptor "+(4-j),r.criteria.get(i).descriptors[j]);}
-        }else if(d instanceof LessonDraft){
-            LessonDraft l=(LessonDraft)d;line(b,"Grade / subject / format",l.metadata());
-            for(int i=0;i<l.itemCount();i++){b.append('\n');
-                if(LessonDraft.isList(i)){for(int j=0;j<l.entries(i).size();j++)line(b,l.label(i)+" "+(j+1),l.entries(i).get(j));}
-                else line(b,l.label(i),l.section(i));
-            }
-        }
-        return b.toString();
+        return DraftProposal.template(draft);
     }
 }

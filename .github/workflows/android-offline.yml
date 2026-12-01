@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/teachmate-android-classes"
           mkdir -p "$classes"
-          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/{TeachingDraft,QuizDraft,QuizReview,WorksheetDraft,WorksheetReview,ReviewerDraft,ReviewerReview,RubricDraft,RubricReview,ReviewGate,DraftLibrary,LibraryStore,DocxExport,LessonDraft,LessonInterchange,PdfPlan,PdfPaper,OfflineTemplates}.java android/tests/{QuizDraftContract,QuizReviewContract,DraftLibraryContract,WorksheetContract,ToolkitContract,DocxContract,LessonContract,PdfPlanContract,OfflineTemplateContract}.java
+          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/{TeachingDraft,QuizDraft,QuizReview,WorksheetDraft,WorksheetReview,ReviewerDraft,ReviewerReview,RubricDraft,RubricReview,ReviewGate,DraftLibrary,LibraryStore,DocxExport,LessonDraft,LessonInterchange,PdfPlan,PdfPaper,OfflineTemplates,DraftProposal,SourceDrafts}.java android/tests/{QuizDraftContract,QuizReviewContract,DraftLibraryContract,WorksheetContract,ToolkitContract,DocxContract,LessonContract,PdfPlanContract,OfflineTemplateContract,SourceDraftContract}.java
           java -cp "$classes" org.teachmate.offline.QuizDraftContract
           java -cp "$classes" org.teachmate.offline.QuizReviewContract
           java -cp "$classes" org.teachmate.offline.DraftLibraryContract
@@ -50,6 +50,8 @@ jobs:
           java -cp "$classes" org.teachmate.offline.LessonContract "$RUNNER_TEMP/teachmate-lesson-word-fixtures"
           java -cp "$classes" org.teachmate.offline.PdfPlanContract
           java -cp "$classes" org.teachmate.offline.OfflineTemplateContract "$RUNNER_TEMP/teachmate-template-fixtures"
+          java -cp "$classes" org.teachmate.offline.SourceDraftContract "$RUNNER_TEMP/teachmate-source-fixtures"
+          node --experimental-strip-types android/tests/desktop-source-interop.mjs "$classes" "$RUNNER_TEMP/teachmate-source-fixtures"
           node --experimental-strip-types android/tests/desktop-template-interop.mjs "$classes" "$RUNNER_TEMP/teachmate-template-fixtures"
           node --experimental-strip-types android/tests/desktop-lesson-interop.mjs "$classes"
           node --experimental-strip-types android/tests/desktop-interop.mjs "$classes"
@@ -163,6 +165,7 @@ jobs:
           grep -F "TEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF" "$RUNNER_TEMP/android-smoke.txt"
           if grep -F TEACHMATE_ANDROID_TESTS_FAIL "$RUNNER_TEMP/android-smoke.txt"; then exit 1; fi
           grep -F "seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels" "$RUNNER_TEMP/android-smoke.txt"
+          grep -F "teacher source extraction for five tools, five actual private source saves, source answer isolation and review" "$RUNNER_TEMP/android-smoke.txt"
           grep -F "offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock" "$RUNNER_TEMP/android-smoke.txt"
           grep -F "native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore" "$RUNNER_TEMP/android-smoke.txt"
       - name: Verify on-device library across an actual process restart
@@ -181,7 +184,7 @@ jobs:
           set -euo pipefail
           target="$RUNNER_TEMP/teachmate-picker-files"
           mkdir -p "$target"
-          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt teachmate-private-library.tmlib teachmate-worksheet-draft.json teachmate-student-worksheet.txt teachmate-teacher-worksheet.txt teachmate-private-library-v2.tmlib teachmate-reviewer-draft.json teachmate-reviewer.txt teachmate-rubric-draft.json teachmate-rubric.txt teachmate-private-library-v3.tmlib teachmate-student-quiz.docx teachmate-teacher-quiz.docx teachmate-student-worksheet.docx teachmate-teacher-worksheet.docx teachmate-reviewer.docx teachmate-rubric.docx teachmate-lesson-draft.json teachmate-lesson.txt teachmate-lesson.docx teachmate-desktop-lesson.json teachmate-private-library-v4.tmlib teachmate-student-quiz.pdf teachmate-teacher-quiz.pdf teachmate-student-worksheet.pdf teachmate-teacher-worksheet.pdf teachmate-reviewer.pdf teachmate-rubric.pdf teachmate-lesson.pdf teachmate-student-quiz-a4-landscape.pdf teachmate-teacher-quiz-legal-portrait.pdf template-quiz.json template-worksheet.json template-reviewer.json template-rubric.json template-lesson.json; do
+          for name in teachmate-quiz-draft.json teachmate-student-quiz.txt teachmate-teacher-quiz.txt teachmate-private-library.tmlib teachmate-worksheet-draft.json teachmate-student-worksheet.txt teachmate-teacher-worksheet.txt teachmate-private-library-v2.tmlib teachmate-reviewer-draft.json teachmate-reviewer.txt teachmate-rubric-draft.json teachmate-rubric.txt teachmate-private-library-v3.tmlib teachmate-student-quiz.docx teachmate-teacher-quiz.docx teachmate-student-worksheet.docx teachmate-teacher-worksheet.docx teachmate-reviewer.docx teachmate-rubric.docx teachmate-lesson-draft.json teachmate-lesson.txt teachmate-lesson.docx teachmate-desktop-lesson.json teachmate-private-library-v4.tmlib teachmate-student-quiz.pdf teachmate-teacher-quiz.pdf teachmate-student-worksheet.pdf teachmate-teacher-worksheet.pdf teachmate-reviewer.pdf teachmate-rubric.pdf teachmate-lesson.pdf teachmate-student-quiz-a4-landscape.pdf teachmate-teacher-quiz-legal-portrait.pdf template-quiz.json template-worksheet.json template-reviewer.json template-rubric.json template-lesson.json source-quiz.json source-worksheet.json source-reviewer.json source-rubric.json source-lesson.json source-student-quiz.txt source-teacher-quiz.txt; do
             adb pull "/sdcard/Download/$name" "$target/$name"
           done
           adb exec-out run-as org.teachmate.offline cat no_backup/teachmate-library-v1.tmlib > "$target/private-library-after-restart.tmlib"
@@ -290,7 +293,8 @@ jobs:
           PY
           python3 android/tests/verify-docx.py "$target"
           python3 android/tests/verify-templates.py "$target"
-          for name in pagination-full.pdf pagination-range.pdf teachmate-lesson-screen.png teachmate-print-screen.png teachmate-preview-student.png teachmate-preview-teacher.png teachmate-tools-screen.png teachmate-landscape-screen.png teachmate-template-input.png teachmate-template-quiz-preview.png teachmate-template-lesson-preview.png paper-stress-letter-portrait.pdf paper-stress-letter-landscape.pdf paper-stress-a4-portrait.pdf paper-stress-a4-landscape.pdf paper-stress-legal-portrait.pdf paper-stress-legal-landscape.pdf; do
+          python3 android/tests/verify-sources.py "$target"
+          for name in pagination-full.pdf pagination-range.pdf teachmate-lesson-screen.png teachmate-print-screen.png teachmate-preview-student.png teachmate-preview-teacher.png teachmate-tools-screen.png teachmate-landscape-screen.png teachmate-template-input.png teachmate-template-quiz-preview.png teachmate-template-lesson-preview.png teachmate-source-input.png teachmate-source-quiz-preview.png teachmate-source-lesson-preview.png paper-stress-letter-portrait.pdf paper-stress-letter-landscape.pdf paper-stress-a4-portrait.pdf paper-stress-a4-landscape.pdf paper-stress-legal-portrait.pdf paper-stress-legal-landscape.pdf; do
             adb exec-out run-as org.teachmate.offline cat "no_backup/$name" > "$target/$name"
             test -s "$target/$name"
           done

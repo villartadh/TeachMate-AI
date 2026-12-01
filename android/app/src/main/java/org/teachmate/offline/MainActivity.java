@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private PdfPreviewDialog preview;
     private final java.util.List<Button> sectionButtons = new java.util.ArrayList<>();
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
-    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, template;
+    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, template, sourceDraft;
     private LibraryStore library;
     private byte[] pendingSave;
     private int pendingRequest;
@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
         TextView heading = label(content, "TeachMate AI · Offline " + toolName(), 25);
         heading.setTextColor(Color.rgb(13, 83, 87));
         markHeading(heading);
-        label(content, "Manual authoring and local templates • No account, AI connection or network permission.", 15);
+        label(content, "Manual authoring, local templates and teacher-source drafting • No account, AI connection or network permission.", 15);
         label(content, "Private drafts and backups contain answers. Save explicitly to the private library or a local file before leaving. Unsaved edits are not recovered automatically.", 14);
         LinearLayout tools = row(content);
         for (String kind : new String[]{"assessment","worksheet","reviewer","rubric","lesson"}) {
@@ -133,6 +133,7 @@ public final class MainActivity extends Activity {
             }
         }
         template=button(content,"Start offline template",this::openTemplate);
+        sourceDraft=button(content,"Draft from teacher source",this::openSourceDraft);
         TextView editorAnchor=label(content, capitalTool() + " title", 16);
         markHeading(editorAnchor);
         title = field(content, "Enter " + toolName() + " title", 1, lesson() ? LessonDraft.CONTEXT_MAX : rubric() ? RubricDraft.TITLE_MAX : QuizDraft.MAX_TEXT);
@@ -405,7 +406,7 @@ public final class MainActivity extends Activity {
             form.requestFocus();
             input.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try{
-                OfflineTemplates.Proposal proposal=OfflineTemplates.create(kind,topic.getText().toString(),
+                DraftProposal proposal=OfflineTemplates.create(kind,topic.getText().toString(),
                     (String)lang.getSelectedItem(),size==null?12:Integer.parseInt((String)size.getSelectedItem()),
                     templateGrade,templateSubject,templateFormat,context==null?"":context.getText().toString());
                 android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
@@ -421,19 +422,67 @@ public final class MainActivity extends Activity {
         if(input.getWindow()!=null)input.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         input.show();
     }
-    private void previewTemplate(OfflineTemplates.Proposal proposal){
+    private void openSourceDraft(){
+        capture();
+        final String kind=draft.kind();
+        ScrollView scroller=new ScrollView(this);scroller.setSaveEnabled(false);
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(8),dp(20),dp(16));form.setSaveEnabled(false);
+        form.setFocusableInTouchMode(true);form.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        scroller.addView(form);
+        label(form,"Offline, rule-based extraction. Enter verified teacher material only; no student names or private records. Source text is copied, not translated or fact-checked.",15);
+        label(form,"Topic (required)",16);
+        EditText topic=field(form,"Enter source topic",1,OfflineTemplates.TOPIC_MAX);
+        if(draft.getTitle().length()<=OfflineTemplates.TOPIC_MAX)topic.setText(draft.getTitle());
+        label(form,"Draft language",16);
+        Spinner lang=spinner(form,new String[]{"English","Filipino"});
+        lang.setSelection("Filipino".equals(draft.getLanguage())?1:0);
+        String pair=rubric()?"criterion | descriptor for highest performance":"concept | explanation";
+        label(form,"One "+pair+" per line ("+SourceDrafts.minimum(kind)+"–8 rows).",16);
+        EditText rows=field(form,"Enter teacher source pairs",3,SourceDrafts.MAX_SOURCE);
+        String g="",sub="",fmt="";
+        EditText learner=null;
+        if(lesson()){
+            LessonDraft l=(LessonDraft)draft;g=l.gradeLevel;sub=l.subject;fmt=l.format;
+            label(form,"Uses current lesson selections: "+l.metadata(),15);
+            label(form,"Learner context (optional, no names)",16);
+            learner=field(form,"Enter general learner context",2,OfflineTemplates.CONTEXT_MAX);
+        }
+        final String grade=g,subject=sub,format=fmt;final EditText context=learner;
+        TextView validation=label(form,"",14);validation.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        AlertDialog input=new AlertDialog.Builder(this).setTitle("Teacher source · "+toolName()).setView(scroller)
+            .setNegativeButton("Cancel",null).setPositiveButton("Preview source draft",null).create();
+        input.setOnShowListener(ignored->{
+            form.requestFocus();
+            input.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                try{
+                    DraftProposal proposal=SourceDrafts.create(kind,topic.getText().toString(),(String)lang.getSelectedItem(),
+                        rows.getText().toString(),grade,subject,format,context==null?"":context.getText().toString());
+                    android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                    if(keyboard!=null)keyboard.hideSoftInputFromWindow(rows.getWindowToken(),0);
+                    input.dismiss();previewTemplate(proposal);
+                }catch(IllegalArgumentException invalid){
+                    validation.setText(invalid.getMessage()+" Current draft retained.");
+                    rows.setError(invalid.getMessage());
+                }
+            });
+        });
+        if(input.getWindow()!=null)input.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        input.show();
+    }
+    private void previewTemplate(DraftProposal proposal){
         ScrollView scroll=new ScrollView(this);scroll.setSaveEnabled(false);
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(20),dp(8),dp(20),dp(12));scroll.addView(body);
-        label(body,"Not classroom-ready. Blank fields need teacher content; no facts, answers or official competency are generated.",16);
+        label(body,proposal.sourceBased()?"Private draft preview. Facts and proposed answers come only from your source pairs. Check accuracy, ambiguity, language and suitability; not independently verified. Complete any missing fields.":"Not classroom-ready. Blank fields need teacher content; no facts, answers or official competency are generated.",16);
         label(body,"Applying replaces the current unsaved draft and clears review. Saved library snapshots are unchanged.",16);
         TextView details=label(body,proposal.preview(),16);details.setTextIsSelectable(true);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Review template proposal").setView(scroll)
-            .setNegativeButton("Cancel",null).setPositiveButton("Apply template",(d,w)->{
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(proposal.sourceBased()?"Review source proposal":"Review template proposal").setView(scroll)
+            .setNegativeButton("Cancel",null).setPositiveButton(proposal.sourceBased()?"Apply source draft":"Apply template",(d,w)->{
                 try{
                     TeachingDraft next=proposal.newDraft();
                     if(!next.kind().equals(draft.kind()))throw new IllegalArgumentException("Wrong template kind");
-                    replaceCurrent(next);report("Template applied. Complete missing fields and review before classroom export.");
+                    replaceCurrent(next);report(proposal.sourceBased()?"Source draft applied. Verify all content and explicitly review before classroom export.":"Template applied. Complete missing fields and review before classroom export.");
                 }catch(IllegalArgumentException invalid){report("Invalid template. Current draft retained.");}
             }).create();
         dialog.show();
@@ -559,7 +608,7 @@ public final class MainActivity extends Activity {
         for (Button tool : switchTools) tool.setEnabled(!busy);
         for(Button shortcut:sectionButtons)shortcut.setEnabled(!busy);
         jump.setEnabled(!busy);
-        template.setEnabled(!busy);
+        template.setEnabled(!busy); sourceDraft.setEnabled(!busy);
         previous.setEnabled(!busy && index > 0);
         next.setEnabled(!busy && index + 1 < draft.itemCount());
         add.setEnabled(!busy && draft.itemCount() < draft.maxItems());
