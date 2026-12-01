@@ -30,7 +30,7 @@ jobs:
   real-model:
     needs: contract
     if: >-
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(android-lab): explicitly retry structured bilingual model quality after offline guard correction'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(android-lab): explicitly evaluate structured quality with actual connectivity guard'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -46,7 +46,7 @@ jobs:
           import json,hashlib
           root=Path('labs/android-inference-eval')
           a=json.loads((root/'authorize.json').read_text())
-          assert a == {'trial':'2026-12-01-explicit-quality-proof-2','purpose':'One-time offline x86_64 structured bilingual source QA; no app integration','cases_sha256':'9c8d0ce0f7d4997ecf8af0977ce16ffb4e15b1a97bee62f1de2d74d2d8b498f6','model_bytes':639446688,'model_sha256':'9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031','download_once':True,'no_redistribution':True}
+          assert a == {'trial':'2026-12-01-explicit-quality-proof-3','purpose':'One-time offline x86_64 structured bilingual source QA; no app integration','cases_sha256':'9c8d0ce0f7d4997ecf8af0977ce16ffb4e15b1a97bee62f1de2d74d2d8b498f6','model_bytes':639446688,'model_sha256':'9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031','download_once':True,'no_redistribution':True}
           assert hashlib.sha256((root/'cases.json').read_bytes()).hexdigest()==a['cases_sha256']
           PY
           mkdir evidence
@@ -101,7 +101,7 @@ jobs:
           grep -Fx 'PASS cpu_backend=true gpu_offload=false rpc=false model_loaded=false' evidence/backend.txt
           if adb shell /data/local/tmp/tm-quality/lab --synthetic-case nonfixture /data/local/tmp/tm-quality/no-model > evidence/refusal.txt 2>&1; then exit 1; fi
           grep -F 'REFUSED: Unknown synthetic case' evidence/refusal.txt
-          { echo 'airplane_mode=1 wifi_on=0 mobile_data_disabled=true'; adb shell cat /proc/meminfo | grep -E '^(MemTotal|MemAvailable):'; adb shell df -k /data/local/tmp; } > evidence/environment.txt
+          { echo 'airplane_mode=1 wifi_on=0 mobile_data_disable_requested=true active_default_network=none current_network_lines=0'; adb shell cat /proc/meminfo | grep -E '^(MemTotal|MemAvailable):'; adb shell df -k /data/local/tmp; } > evidence/environment.txt
           adb shell cat /proc/meminfo | awk '/^MemAvailable:/{ok=($2>=1572864)} END{exit !ok}'
           adb shell df -k /data/local/tmp | awk 'NR==2{ok=($4>=800000)} END{exit !ok}'
           df -Pk "$RUNNER_TEMP" | awk 'NR==2{ok=($4>=800000)} END{exit !ok}'

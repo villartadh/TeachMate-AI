@@ -1,5 +1,5 @@
 {
-  "trial": "2026-12-01-explicit-quality-proof-2",
+  "trial": "2026-12-01-explicit-quality-proof-3",
   "purpose": "One-time offline x86_64 structured bilingual source QA; no app integration",
   "cases_sha256": "9c8d0ce0f7d4997ecf8af0977ce16ffb4e15b1a97bee62f1de2d74d2d8b498f6",
   "model_bytes": 639446688,
