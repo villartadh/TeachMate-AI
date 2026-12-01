@@ -1,2 +1,0 @@
-# Combined gate verification
-Parent 4e86d77b4ffb04aea09b8b789dc2ab5068de6634. Recovered alpha.11 with five updated LDC blobs verified against GitHub. Node 22.16.0, global TypeScript via NODE_PATH, no live API calls. 36/36 Node tests PASS. Targeted session 2c07fc53-dacb-44c9-a038-e53e7b8e54cc: API/LDC/ZIP PASS. Full session 39bcf9db-360c-4e38-a934-bd964d8a64f8: API/LDC/ZIP PASS, typecheck/lint/build BLOCKED. No clean install or browser acceptance. No promotion.

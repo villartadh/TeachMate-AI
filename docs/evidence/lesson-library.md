@@ -1,2 +1,0 @@
-# Lesson Library candidate
-Node 22.16.0, recovered alpha.11 with updated LDC and library files; library source, tests and adapter Git blob hashes matched branch. Combined direct Node regression execution: 43 tests, 43 pass, 0 fail, 0 skipped; global TypeScript via NODE_PATH. Seven persistence cases passed using simulated storage. No browser storage acceptance or full build. Concurrent tab writes, backup and UI pending. No promotion.
