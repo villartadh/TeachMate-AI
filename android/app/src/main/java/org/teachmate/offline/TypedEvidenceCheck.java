@@ -6,7 +6,14 @@ import java.util.Set;
 /** Bounded deterministic teacher evidence comparison, not model inference. */
 public final class TypedEvidenceCheck {
     private TypedEvidenceCheck(){}
-    public static String evaluate(String input,int operation){
+    public static String evaluate(String input,int operation){return checked(input,operation).display();}
+    public static final class Result {
+        public final String answer;
+        public final int sourceCount;
+        private Result(String answer,int sourceCount){this.answer=answer;this.sourceCount=sourceCount;}
+        public String display(){return "Private unreviewed result: "+answer+"\nMatching sources: "+sourceCount+". Teacher review required.";}
+    }
+    public static Result checked(String input,int operation){
         if(input==null||input.length()>4000||operation<0||operation>2)
             throw new IllegalArgumentException("Invalid evidence or operation.");
         Set<String> ids=new HashSet<>();
@@ -36,7 +43,7 @@ public final class TypedEvidenceCheck {
             first=fact;answer=value;
         }
         if(first==null)throw new IllegalArgumentException("Add teacher evidence before proceeding.");
-        return "Private unreviewed result: "+answer+"\\n".replace("\\n","\n")+"Matching sources: "+ids.size()+". Teacher review required.";
+        return new Result(answer,ids.size());
     }
     private static int operand(String raw){
         String v=raw.trim();

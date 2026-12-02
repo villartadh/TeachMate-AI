@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/teachmate-android-classes"
           mkdir -p "$classes"
-          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/{TeachingDraft,QuizDraft,QuizReview,WorksheetDraft,WorksheetReview,ReviewerDraft,ReviewerReview,RubricDraft,RubricReview,ReviewGate,DraftLibrary,LibraryStore,DocxExport,LessonDraft,LessonInterchange,PdfPlan,PdfPaper,OfflineTemplates,DraftProposal,SourceDrafts,DeviceReadiness,TypedEvidenceCheck}.java android/tests/{QuizDraftContract,QuizReviewContract,DraftLibraryContract,WorksheetContract,ToolkitContract,DocxContract,LessonContract,PdfPlanContract,OfflineTemplateContract,SourceDraftContract,DeviceReadinessContract,TypedEvidenceCheckContract}.java
+          javac --release 17 -d "$classes" android/app/src/main/java/org/teachmate/offline/{TeachingDraft,QuizDraft,QuizReview,WorksheetDraft,WorksheetReview,ReviewerDraft,ReviewerReview,RubricDraft,RubricReview,ReviewGate,DraftLibrary,LibraryStore,DocxExport,LessonDraft,LessonInterchange,PdfPlan,PdfPaper,OfflineTemplates,DraftProposal,SourceDrafts,DeviceReadiness,TypedEvidenceCheck,EvidenceDraftProposal}.java android/tests/{QuizDraftContract,QuizReviewContract,DraftLibraryContract,WorksheetContract,ToolkitContract,DocxContract,LessonContract,PdfPlanContract,OfflineTemplateContract,SourceDraftContract,DeviceReadinessContract,TypedEvidenceCheckContract}.java
           java -cp "$classes" org.teachmate.offline.TypedEvidenceCheckContract
           java -cp "$classes" org.teachmate.offline.QuizDraftContract
           java -cp "$classes" org.teachmate.offline.QuizReviewContract

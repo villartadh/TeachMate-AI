@@ -437,7 +437,9 @@ public final class MainActivity extends Activity {
         label(form,"Evidence rows: source ID | value (lookup), or source ID | first number | second number (arithmetic). Enter matching facts from up to eight sources.",15);
         EditText rows=field(form,"S1 | value",4,4000);
         TextView result=label(form,"Enter evidence to check.",16);result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        Runnable clear=()->result.setText("Evidence changed. Check again.");
+        final EvidenceDraftProposal[] pending={null};
+        final Button[] apply={null};
+        Runnable clear=()->{pending[0]=null;if(apply[0]!=null)apply[0].setEnabled(false);result.setText("Evidence changed. Check again.");};
         rows.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int count){clear.run();}
@@ -448,10 +450,38 @@ public final class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> parent){clear.run();}
         });
         button(form,"Check evidence",()->{
-            try{result.setText(TypedEvidenceCheck.evaluate(rows.getText().toString(),operation.getSelectedItemPosition()));}
+            clear.run();
+            try{
+                String raw=rows.getText().toString();int op=operation.getSelectedItemPosition();
+                result.setText(TypedEvidenceCheck.evaluate(raw,op));
+                if(worksheet()||reviewer()){
+                    capture();
+                    pending[0]=EvidenceDraftProposal.preview(draft,index,raw,op);
+                    apply[0].setEnabled(true);
+                }
+            }
             catch(IllegalArgumentException invalid){result.setText(invalid.getMessage());}
         });
-        new AlertDialog.Builder(this).setTitle("Typed evidence check").setView(scroll).setPositiveButton("Close",null).show();
+        AlertDialog input=new AlertDialog.Builder(this).setTitle("Typed evidence check").setView(scroll).setPositiveButton("Close",null).create();
+        if(worksheet()||reviewer()){
+            apply[0]=button(form,"Preview draft change",()->{
+                EvidenceDraftProposal proposal=pending[0];
+                if(proposal==null)return;
+                new AlertDialog.Builder(this).setTitle("Apply unreviewed evidence?")
+                    .setMessage(proposal.description()+"\n\nOnly this field changes. Teacher review is cleared; saved snapshots are unchanged. Confirm that the source matches the item.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Apply to draft",(d,w)->{
+                        try{
+                            if(pending[0]!=proposal)throw new IllegalArgumentException("Evidence changed. Check again.");
+                            capture();
+                            TeachingDraft candidate=proposal.apply(draft,index,rows.getText().toString(),operation.getSelectedItemPosition());
+                            reviewed.invalidate();draft=candidate;showDraft();input.dismiss();
+                            report("Evidence applied to private draft. Review again before classroom export.");
+                        }catch(IllegalArgumentException invalid){clear.run();result.setText(invalid.getMessage());}
+                    }).show();
+            });
+            apply[0].setEnabled(false);
+        }
+        input.show();
     }
     private void openSourceDraft(){
         capture();
