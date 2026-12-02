@@ -62,3 +62,14 @@ test('preview of unsupported or malformed backup never writes',()=>{
  }
  f.corrupt('{');assert.throws(()=>l.previewBackup(JSON.stringify({schemaVersion:1,lessons:[a]})));assert.equal(f.raw(),'{');
 });
+
+test('Android content-derived imports preserve original Windows lesson and changed copies',()=>{
+ const f=fixture(),l=f.open(),original=l.save(f.input);
+ const native={...original,id:'a2345678-1234-3abc-8abc-0123456789ab'};
+ const changed={...native,id:'b2345678-1234-3abc-8abc-0123456789ab',topic:'Edited copy'};
+ const raw=JSON.stringify({schemaVersion:1,lessons:[native,changed]});
+ assert.equal(l.previewBackup(raw).additions,1);
+ assert.equal(l.importBackup(raw),1);
+ assert.equal(l.list()[0].id,original.id);
+ assert.equal(l.importBackup(raw),0);
+});

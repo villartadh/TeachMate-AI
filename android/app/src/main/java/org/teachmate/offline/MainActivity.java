@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /** Native, offline manual teaching toolkit. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108, DESKTOP_LESSON = 109, IMPORT_DESKTOP_LESSON = 110, STUDENT_PDF = 111, TEACHER_PDF = 112;
+    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108, DESKTOP_LESSON = 109, IMPORT_DESKTOP_LESSON = 110, STUDENT_PDF = 111, TEACHER_PDF = 112, MERGE_DESKTOP_LIBRARY = 113, EXPORT_DESKTOP_LIBRARY = 114;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ReviewGate reviewed = new ReviewGate();
     private TeachingDraft draft = new QuizDraft();
@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private PdfPreviewDialog preview;
     private final java.util.List<Button> sectionButtons = new java.util.ArrayList<>();
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
-    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, template, sourceDraft, deviceCheck, modelManager;
+    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, desktopMerge, desktopBulkExport, template, sourceDraft, deviceCheck, modelManager;
     private LibraryStore library;
     private byte[] pendingSave;
     private int pendingRequest;
@@ -255,6 +255,9 @@ public final class MainActivity extends Activity {
         libraryBrowse = button(content, "Browse private library", this::browseLibrary);
         libraryBackup = button(content, "Backup private library", this::backupLibrary);
         libraryRestore = button(content, "Restore private library", this::restoreLibrary);
+        label(content,"Windows lesson transfer: merge saved lessons without replacing existing snapshots; export unique saved lessons with a topic. No live sync; other teaching tools are not included.",14);
+        desktopMerge=button(content,"Merge Windows lesson backup",()->openFile(MERGE_DESKTOP_LIBRARY));
+        desktopBulkExport=button(content,"Export saved lessons to Windows",this::exportDesktopLibrary);
         status = label(content, "Draft not saved. Later edits are never saved automatically.", 14);
         TextView reviewAnchor=label(content, "Review and classroom copies", 19);markHeading(reviewAnchor);
         reviewState = label(content, "Not reviewed. Complete all " + itemPlural() + ", then review.", 16);
@@ -680,7 +683,7 @@ public final class MainActivity extends Activity {
         librarySave.setEnabled(!busy);
         libraryBrowse.setEnabled(!busy);
         libraryBackup.setEnabled(!busy);
-        libraryRestore.setEnabled(!busy);
+        libraryRestore.setEnabled(!busy); desktopMerge.setEnabled(!busy); desktopBulkExport.setEnabled(!busy);
         review.setEnabled(!busy);
         student.setEnabled(!busy && reviewed.isReviewed());
         if (teacher != null) teacher.setEnabled(!busy && reviewed.isReviewed());
@@ -1038,6 +1041,46 @@ public final class MainActivity extends Activity {
             });
         });
     }
+    private void exportDesktopLibrary(){
+        capture();setBusy(true);
+        files.execute(()->{
+            try{
+                LibraryStore.Current current=library.inspect();
+                if(current.corrupt())throw new java.io.IOException("Corrupt library");
+                byte[] bytes=LessonInterchange.exportLibrary(current.library);
+                runOnUiThread(()->{if(active())startWrite(EXPORT_DESKTOP_LIBRARY,bytes,"application/json","teachmate-windows-lessons.json");});
+            }catch(Exception failed){runOnUiThread(()->libraryResult("Unable to export saved lessons. Existing data retained."));}
+        });
+    }
+    private void mergeDesktopLibrary(Uri uri){
+        final String language=draft.getLanguage();
+        files.execute(()->{
+            final LibraryStore.Current current;
+            final LessonInterchange.Merge merge;
+            try{
+                current=library.inspect();
+                if(current.corrupt())throw new java.io.IOException("Corrupt library");
+                try(InputStream input=getContentResolver().openInputStream(uri)){
+                    if(input==null)throw new java.io.IOException("No input");
+                    merge=LessonInterchange.previewMerge(current.library,QuizDraft.readBounded(input),language);
+                }
+            }catch(Exception invalid){runOnUiThread(()->libraryResult("Windows backup invalid, too large, or library capacity exceeded. No changes made."));return;}
+            runOnUiThread(()->{
+                if(!active())return;
+                if(merge.added==0){libraryResult("No new lessons. Existing library and draft retained.");return;}
+                new AlertDialog.Builder(this).setTitle("Merge Windows lessons?")
+                    .setMessage("Incoming lessons: "+merge.total+"\nNew copies: "+merge.added+"\nIdentical content skipped: "+(merge.total-merge.added)+"\nExisting snapshots and the current draft are retained. Imported lessons use "+language+" display language and require teacher review.")
+                    .setNegativeButton("Cancel",(d,w)->libraryResult("Windows merge cancelled. No changes made."))
+                    .setPositiveButton("Merge lessons",(d,w)->files.execute(()->{
+                        String result;
+                        try{library.replace(current,merge.candidate);result="Windows lessons merged: "+merge.added+". Current draft retained.";}
+                        catch(Exception failed){result="Library changed or merge failed. No changes made.";}
+                        final String message=result;runOnUiThread(()->libraryResult(message));
+                    }))
+                    .setOnCancelListener(d->libraryResult("Windows merge cancelled. No changes made.")).show();
+            });
+        });
+    }
     private void startWrite(int request, byte[] snapshot, String mime, String filename) {
         pendingSave = snapshot;
         pendingRequest = request;
@@ -1066,7 +1109,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX && request != DESKTOP_LESSON && request != IMPORT_DESKTOP_LESSON && request != STUDENT_PDF && request != TEACHER_PDF) return;
+        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX && request != DESKTOP_LESSON && request != IMPORT_DESKTOP_LESSON && request != STUDENT_PDF && request != TEACHER_PDF && request != MERGE_DESKTOP_LIBRARY && request != EXPORT_DESKTOP_LIBRARY) return;
         if (pendingRequest != 0 && request != pendingRequest) return;
         Uri uri = data == null ? null : data.getData();
         byte[] snapshot = pendingSave;
@@ -1079,12 +1122,13 @@ public final class MainActivity extends Activity {
         if (!"content".equals(uri.getScheme())) {
             setBusy(false); report("Unsupported document location; current draft retained."); return;
         }
-        if (activeRequest != request || (request != OPEN && request != IMPORT_DESKTOP_LESSON && request != RESTORE_LIBRARY && snapshot == null)) {
+        if (activeRequest != request || (request != OPEN && request != IMPORT_DESKTOP_LESSON && request != RESTORE_LIBRARY && request != MERGE_DESKTOP_LIBRARY && snapshot == null)) {
             setBusy(false); report("File operation interrupted. Reopen or save again."); return;
         }
         setBusy(true);
-        report(request == OPEN || request == IMPORT_DESKTOP_LESSON || request == RESTORE_LIBRARY ? "Validating selected file…" : "Writing selected file…");
+        report(request == OPEN || request == IMPORT_DESKTOP_LESSON || request == RESTORE_LIBRARY || request == MERGE_DESKTOP_LIBRARY ? "Validating selected file…" : "Writing selected file…");
         if (request == RESTORE_LIBRARY) { readLibraryBackup(uri); return; }
+        if(request==MERGE_DESKTOP_LIBRARY){mergeDesktopLibrary(uri);return;}
         final String currentKind = draft.kind(), currentLanguage=draft.getLanguage();
         files.execute(() -> {
             if (request != OPEN && request != IMPORT_DESKTOP_LESSON) {
@@ -1096,6 +1140,7 @@ public final class MainActivity extends Activity {
                     message = request == SAVE
                         ? "Private draft snapshot saved. Later edits are not saved automatically. Keep the file private; it includes answers."
                         : request == BACKUP_LIBRARY ? "Private library backup saved. Keep it private; it contains answers."
+                        : request == EXPORT_DESKTOP_LIBRARY ? "Saved lessons exported to Windows backup. Keep it private."
                         : request == DESKTOP_LESSON ? "Private desktop lesson backup saved."
                         : request == STUDENT_DOCX ? ("lesson".equals(currentKind) ? "Lesson Word saved." : "reviewer".equals(currentKind) ? "Reviewer Word saved." : "rubric".equals(currentKind) ? "Rubric Word saved." : "Student Word saved; no answer key appended.")
                         : request == STUDENT_PDF ? (pairedCopiesKind(currentKind)?"Student PDF saved; no answer key appended.":("lesson".equals(currentKind)?"Lesson PDF saved.":"reviewer".equals(currentKind)?"Reviewer PDF saved.":"Rubric PDF saved."))

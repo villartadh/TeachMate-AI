@@ -44,6 +44,17 @@ try{
   const long=structuredClone(backup);long.lessons[0].plan.learningExperience="x".repeat(8001);call("import",long,false);
   const extra=structuredClone(backup);extra.lessons[0].plan.reviewed=true;call("import",extra,false);
   const multi=structuredClone(backup);multi.lessons.push({...multi.lessons[0],id:"other"});call("import",multi,false);
+  const two=structuredClone(multi);two.lessons[1].topic+=" revised";
+  const transferred=JSON.parse(call("bulk-import",two));
+  assert.equal(transferred.lessons.length,2);
+  const dest=library();
+  assert.equal(dest.importBackup(JSON.stringify(transferred)),2);
+  assert.equal(dest.importBackup(JSON.stringify(transferred)),0);
+  assert.equal(source.importBackup(JSON.stringify(transferred)),1);
+  assert.equal(source.list().length,2);
+  assert.equal(source.importBackup(JSON.stringify(transferred)),0);
+  assert.equal(JSON.parse(call("bulk-import",multi)).lessons.length,1);
+  const invalid=structuredClone(two);invalid.lessons[1].id=invalid.lessons[0].id;call("bulk-import",invalid,false);
  }
  console.log("PASS "+tests+" actual desktop lesson-library round trips, native/desktop review parity, duplicate and changed-copy imports, six unsupported-file refusals");
 }finally{rmSync(dir,{recursive:true,force:true});}

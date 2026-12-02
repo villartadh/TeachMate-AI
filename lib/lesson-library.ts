@@ -70,11 +70,27 @@ export function createLessonLibrary(storage: StorageAdapter, id = () => crypto.r
     if(new Set(incoming.map(r=>r.id)).size!==incoming.length) throw new Error("Duplicate backup identity.");
     return incoming;
   }
+  // Native Android exports use deterministic UUIDv3 content IDs. Match exact
+  // lesson input as well, because an older Windows original may have a random ID.
+  // Ordinary desktop backup IDs retain their prior identity-only behavior.
+  function contentKey(r: SavedLesson): string {
+    const plan = Object.entries(r.plan).sort(([a],[b])=>a<b?-1:a>b?1:0);
+    return JSON.stringify([r.gradeLevel,r.subject,r.topic,r.format,plan]);
+  }
   function planImport(raw:string) {
     const incoming=readBackup(raw);
     const existing=list();
     const ids=new Set(existing.map(r=>r.id));
-    const additions=incoming.filter(r=>!ids.has(r.id));
+    const content=new Set(existing.map(contentKey));
+    const additions: SavedLesson[]=[];
+    for(const r of incoming){
+      if(ids.has(r.id)) continue;
+      const key=contentKey(r);
+      const nativeId=/^[0-9a-f]{8}-[0-9a-f]{4}-3[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(r.id);
+      if(nativeId && content.has(key)) continue;
+      additions.push(r);
+      content.add(key);
+    }
     return {existing,additions,total:incoming.length};
   }
   function previewBackup(raw:string): BackupPreview {

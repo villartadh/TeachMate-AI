@@ -40,6 +40,10 @@ public final class LessonContract {
         if(args.length==2){
             byte[] b=Files.readAllBytes(Paths.get(args[1]));
             if(args[0].equals("import"))System.out.print(utf(LessonInterchange.importBackup(b,"Filipino").encode()));
+            else if(args[0].equals("bulk-import")){
+                LessonInterchange.Merge merge=LessonInterchange.previewMerge(new DraftLibrary(),b,"Filipino");
+                System.out.print(utf(LessonInterchange.exportLibrary(merge.candidate)));
+            }
             else if(args[0].equals("export"))System.out.print(utf(LessonInterchange.exportBackup(read(b))));
             else if(args[0].equals("validate"))System.out.print(read(b).reviewProblem()==null?"valid":"invalid");
             else if(args[0].equals("roundtrip"))System.out.print(utf(read(b).encode()));
@@ -107,6 +111,23 @@ public final class LessonContract {
         reject(()->LessonInterchange.importBackup(bytes("{\"schemaVersion\":1,\"lessons\":["+record+","+record+"]}"),"English"),"multi-lesson refusal");
         reject(()->LessonInterchange.importBackup(bytes(utf(backup).replace((String)r.get("createdAt"),"not-a-date")),"English"),"timestamp refusal");
         reject(()->LessonInterchange.importBackup(bytes(utf(backup).replace("\"schemaVersion\":1","\"schemaVersion\":2")),"English"),"future desktop version");
+        LessonDraft first=sample(),second=sample();second.topic="Second";
+        DraftLibrary original=new DraftLibrary().append(new QuizDraft()).append(first);
+        DraftLibrary source=new DraftLibrary().append(first).append(second).append(first);
+        byte[] bulk=LessonInterchange.exportLibrary(source);
+        LessonInterchange.Merge merge=LessonInterchange.previewMerge(original,bulk,"English");
+        check(merge.total==2&&merge.added==1&&merge.candidate.size()==3,"bulk unique merge preserves quiz and prior lesson");
+        check(merge.candidate.openDraft(0).getTitle().equals("Second"),"new lesson first");
+        check(LessonInterchange.previewMerge(merge.candidate,bulk,"English").added==0,"repeat merge idempotent");
+        check(original.size()==2,"preview immutable");
+        DraftLibrary full=new DraftLibrary();
+        for(int i=0;i<DraftLibrary.MAX_ENTRIES;i++)full=full.append(new QuizDraft());
+        final DraftLibrary capacity=full;
+        reject(()->LessonInterchange.previewMerge(capacity,bulk,"English"),"capacity refusal atomic");
+        String duplicate=record+","+record;
+        reject(()->LessonInterchange.previewMerge(original,bytes("{\"schemaVersion\":1,\"lessons\":["+duplicate+"]}"),"English"),"duplicate incoming ID refusal");
+        check(LessonInterchange.previewMerge(original,LessonInterchange.exportLibrary(new DraftLibrary()),"English").added==0,"empty bulk no-op");
+
         DraftLibrary old=new DraftLibrary().append(new QuizDraft()).append(new WorksheetDraft()).append(new ReviewerDraft()).append(new RubricDraft());
         DraftLibrary four=old.append(empty).append(d);
         check(four.formatVersion()==4&&four.size()==6,"mixed version 4");
