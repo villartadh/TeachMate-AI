@@ -4,6 +4,7 @@ on:
     branches: [dev/android-offline]
     paths:
       - 'android/**'
+      - 'labs/android-proposal-gate/**'
       - 'lib/draft-file.ts'
       - 'scripts/transfer-library.mjs'
       - 'lib/assessment.ts'
@@ -35,6 +36,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify fresh synthetic evidence before model invocation
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/teachmate-pre-inference"
+          mkdir -p "$classes"
+          javac --release 17 -d "$classes" labs/android-proposal-gate/src/org/teachmate/offline/gate/{EvidenceGate,PreInferenceRouter}.java labs/android-proposal-gate/tests/org/teachmate/offline/gate/PreInferenceContract.java
+          java -cp "$classes" org.teachmate.offline.gate.PreInferenceContract
       - name: Native schema and desktop interoperability
         shell: bash
         run: |
