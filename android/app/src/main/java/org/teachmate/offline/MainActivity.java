@@ -134,6 +134,7 @@ public final class MainActivity extends Activity {
         }
         template=button(content,"Start offline template",this::openTemplate);
         sourceDraft=button(content,"Draft from teacher source",this::openSourceDraft);
+        button(content,"Check typed evidence",this::openTypedEvidence);
         deviceCheck=button(content,"Offline AI device check",()->{capture();startActivity(new Intent(this,DeviceCheckActivity.class));});
         TextView editorAnchor=label(content, capitalTool() + " title", 16);
         markHeading(editorAnchor);
@@ -422,6 +423,35 @@ public final class MainActivity extends Activity {
         });
         if(input.getWindow()!=null)input.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         input.show();
+    }
+    private void openTypedEvidence(){
+        capture();
+        ScrollView scroll=new ScrollView(this);scroll.setSaveEnabled(false);
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(8),dp(20),dp(12));form.setSaveEnabled(false);
+        form.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        scroll.addView(form);
+        label(form,"Private evidence check. Use teacher-verified facts only. No AI inference, classroom approval or automatic saving.",16);
+        label(form,"Operation",16);
+        Spinner operation=spinner(form,new String[]{"Lookup","Add","Subtract"});
+        label(form,"Evidence rows: source ID | value (lookup), or source ID | first number | second number (arithmetic). Enter matching facts from up to eight sources.",15);
+        EditText rows=field(form,"S1 | value",4,4000);
+        TextView result=label(form,"Enter evidence to check.",16);result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        Runnable clear=()->result.setText("Evidence changed. Check again.");
+        rows.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){clear.run();}
+            public void afterTextChanged(Editable e){}
+        });
+        operation.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> parent,View view,int position,long id){clear.run();}
+            public void onNothingSelected(AdapterView<?> parent){clear.run();}
+        });
+        button(form,"Check evidence",()->{
+            try{result.setText(TypedEvidenceCheck.evaluate(rows.getText().toString(),operation.getSelectedItemPosition()));}
+            catch(IllegalArgumentException invalid){result.setText(invalid.getMessage());}
+        });
+        new AlertDialog.Builder(this).setTitle("Typed evidence check").setView(scroll).setPositiveButton("Close",null).show();
     }
     private void openSourceDraft(){
         capture();
