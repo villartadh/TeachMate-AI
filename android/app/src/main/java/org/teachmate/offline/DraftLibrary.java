@@ -51,6 +51,19 @@ public final class DraftLibrary {
         next.add(0, bytes);
         return new DraftLibrary(next, payloadBytes + bytes.length, worksheetCount + ("worksheet".equals(draft.kind()) ? 1 : 0), advancedCount + (advanced(draft) ? 1 : 0), lessonCount + ("lesson".equals(draft.kind()) ? 1 : 0));
     }
+    /** Non-destructive, content-based snapshot merge. Candidate is immutable and capacity checked. */
+    public DraftLibrary merge(DraftLibrary incoming) {
+        java.util.Set<String> seen=new java.util.HashSet<>();
+        for(int i=0;i<size();i++)seen.add(new String(openDraft(i).encode(),StandardCharsets.UTF_8));
+        List<TeachingDraft> additions=new ArrayList<>();
+        for(int i=0;i<incoming.size();i++){
+            TeachingDraft draft=incoming.openDraft(i);
+            if(seen.add(new String(draft.encode(),StandardCharsets.UTF_8)))additions.add(draft);
+        }
+        DraftLibrary next=this;
+        for(int i=additions.size()-1;i>=0;i--)next=next.append(additions.get(i));
+        return next;
+    }
     public DraftLibrary remove(int position) {
         List<byte[]> next = new ArrayList<>(entries);
         int removed = next.remove(position).length;

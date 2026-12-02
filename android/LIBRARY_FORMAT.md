@@ -29,3 +29,12 @@ Native lessons use schemaVersion 1, kind lesson, language English/Filipino, and 
 
 ## Alpha.15 bulk Windows lesson transfer
 The Android library offers explicit import/merge of desktop schema-1 lesson backups (0–30 records, maximum 8 MiB), independent of single-lesson editor import. Every record and unique incoming ID is validated before any write. Exact lesson input content, excluding desktop IDs/timestamps and native display language, deduplicates against existing lessons and within the import; changed content is a new snapshot. Capacity failure refuses the whole batch. A preview shows counts; explicit confirmation uses the existing atomic revision guard. No editor, review, existing snapshots, or non-lesson tools are changed. Export includes unique saved lessons with nonblank topics using existing content-derived desktop IDs. The updated desktop library also skips exact content matches for incoming content-derived UUIDv3 identities, preserving an original desktop record with a random ID. Older desktop builds still deduplicate only IDs. This is file exchange, not automatic bidirectional synchronization. No network permission or cloud service added.
+
+## Alpha.16 mixed-tool transfer
+The existing v1–v4 binary backup is now also available for non-destructive merge on Android. Exact canonical snapshot content (including language and tool kind) deduplicates; changed copies are kept separately. Incoming order and all existing snapshots are preserved; capacity/corruption/stale preview refusal is atomic. Whole-library restore remains a distinct operation.
+
+On a development Windows PC or Linux with Node 22+, from the repository root:
+- `node --experimental-strip-types scripts/transfer-library.mjs pack transfer.tmlib quiz.json worksheet.json reviewer.json rubric.json`
+- `node --experimental-strip-types scripts/transfer-library.mjs unpack transfer.tmlib NEW-DIRECTORY`
+
+The converter validates all five native schema-1 kinds, canonical version/count/length and SHA-256 framing, refuses existing output paths, and extracts numbered JSON files. Open the four toolkit files using the corresponding desktop tool's existing private draft importer. A native lesson envelope is also preserved, but use Alpha.15 Windows lesson backup transfer for desktop lesson-library import. No automatic synchronization, encryption, or packaged Windows GUI yet. Keep all files private.

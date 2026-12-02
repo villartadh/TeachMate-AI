@@ -45,6 +45,17 @@ public final class DraftLibraryContract {
         return rehash(changed);
     }
     public static void main(String[] args) throws Exception {
+        if(args.length==2){
+            if(args[0].equals("roundtrip")){
+                System.out.write(DraftLibrary.decode(Files.readAllBytes(new File(args[1]).toPath())).encode());return;
+            }
+            if(args[0].equals("fixture")){
+                DraftLibrary mixed=new DraftLibrary().append(sample("Quiz")).append(new WorksheetDraft())
+                    .append(new ReviewerDraft()).append(new RubricDraft()).append(new LessonDraft());
+                Files.write(new File(args[1]).toPath(),mixed.encode());return;
+            }
+            throw new IllegalArgumentException("Unknown command");
+        }
         DraftLibrary empty = new DraftLibrary();
         expect(DraftLibrary.decode(empty.encode()).size() == 0, "empty roundtrip");
         QuizDraft complete = sample("Pagsusulit 🌟");
@@ -58,6 +69,15 @@ public final class DraftLibraryContract {
         expect(two.open(0).title.equals("Unfinished") && two.open(0).items.get(0).answer == -1, "incomplete recoverable");
         expect(two.open(1).title.equals("Pagsusulit 🌟") && two.open(1).language.equals("Filipino"), "newest first and Unicode");
         expect(!review.authorized(two.open(1)), "review not inherited");
+        DraftLibrary mixed=empty.append(new WorksheetDraft()).append(new ReviewerDraft()).append(new RubricDraft()).append(new LessonDraft());
+        DraftLibrary merged=two.merge(mixed);
+        expect(merged.size()==6&&merged.formatVersion()==4&&two.size()==2,"mixed non-destructive merge");
+        expect(merged.merge(mixed)==merged,"duplicate merge no-op");
+        expect(merged.openDraft(0).kind().equals("lesson")&&merged.openDraft(5).kind().equals("assessment"),"incoming order and existing preserved");
+        DraftLibrary limit=empty;
+        for(int i=0;i<DraftLibrary.MAX_ENTRIES;i++)limit=limit.append(new QuizDraft());
+        final DraftLibrary mergeFull=limit;
+        reject(()->mergeFull.merge(mixed),"merge capacity refusal");
         byte[] original = two.encode();
         expect(Arrays.equals(original, DraftLibrary.decode(original).encode()), "backup exact roundtrip");
         complete.title = "mutated after save";

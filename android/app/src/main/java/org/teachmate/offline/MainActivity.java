@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /** Native, offline manual teaching toolkit. File operations require explicit teacher action. */
 public final class MainActivity extends Activity {
-    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108, DESKTOP_LESSON = 109, IMPORT_DESKTOP_LESSON = 110, STUDENT_PDF = 111, TEACHER_PDF = 112, MERGE_DESKTOP_LIBRARY = 113, EXPORT_DESKTOP_LIBRARY = 114;
+    private static final int OPEN = 101, SAVE = 102, STUDENT = 103, TEACHER = 104, BACKUP_LIBRARY = 105, RESTORE_LIBRARY = 106, STUDENT_DOCX = 107, TEACHER_DOCX = 108, DESKTOP_LESSON = 109, IMPORT_DESKTOP_LESSON = 110, STUDENT_PDF = 111, TEACHER_PDF = 112, MERGE_DESKTOP_LIBRARY = 113, EXPORT_DESKTOP_LIBRARY = 114, MERGE_PRIVATE_LIBRARY = 115;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final ReviewGate reviewed = new ReviewGate();
     private TeachingDraft draft = new QuizDraft();
@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private PdfPreviewDialog preview;
     private final java.util.List<Button> sectionButtons = new java.util.ArrayList<>();
     private final java.util.List<Button> switchTools = new java.util.ArrayList<>();
-    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, desktopMerge, desktopBulkExport, template, sourceDraft, deviceCheck, modelManager;
+    private Button librarySave, libraryBrowse, libraryBackup, libraryRestore, libraryMerge, desktopMerge, desktopBulkExport, template, sourceDraft, deviceCheck, modelManager;
     private LibraryStore library;
     private byte[] pendingSave;
     private int pendingRequest;
@@ -255,6 +255,7 @@ public final class MainActivity extends Activity {
         libraryBrowse = button(content, "Browse private library", this::browseLibrary);
         libraryBackup = button(content, "Backup private library", this::backupLibrary);
         libraryRestore = button(content, "Restore private library", this::restoreLibrary);
+        libraryMerge=button(content,"Merge private library (.tmlib)",()->openFile(MERGE_PRIVATE_LIBRARY));
         label(content,"Windows lesson transfer: merge saved lessons without replacing existing snapshots; export unique saved lessons with a topic. No live sync; other teaching tools are not included.",14);
         desktopMerge=button(content,"Merge Windows lesson backup",()->openFile(MERGE_DESKTOP_LIBRARY));
         desktopBulkExport=button(content,"Export saved lessons to Windows",this::exportDesktopLibrary);
@@ -683,7 +684,7 @@ public final class MainActivity extends Activity {
         librarySave.setEnabled(!busy);
         libraryBrowse.setEnabled(!busy);
         libraryBackup.setEnabled(!busy);
-        libraryRestore.setEnabled(!busy); desktopMerge.setEnabled(!busy); desktopBulkExport.setEnabled(!busy);
+        libraryRestore.setEnabled(!busy); libraryMerge.setEnabled(!busy); desktopMerge.setEnabled(!busy); desktopBulkExport.setEnabled(!busy);
         review.setEnabled(!busy);
         student.setEnabled(!busy && reviewed.isReviewed());
         if (teacher != null) teacher.setEnabled(!busy && reviewed.isReviewed());
@@ -1007,22 +1008,39 @@ public final class MainActivity extends Activity {
             pendingRequest = 0; libraryResult("No document picker available.");
         }
     }
-    private void readLibraryBackup(Uri uri) {
+    private void readLibraryBackup(Uri uri, boolean merge) {
         files.execute(() -> {
             final DraftLibrary candidate;
             final LibraryStore.Current current;
+            final DraftLibrary merged;
             try {
                 try (InputStream input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new java.io.IOException("No input");
                     candidate = DraftLibrary.decode(DraftLibrary.readBounded(input));
                 }
                 current = library.inspect();
+                if(merge&&current.corrupt())throw new java.io.IOException("Corrupt library");
+                merged=merge?current.library.merge(candidate):candidate;
             } catch (Exception invalid) {
                 runOnUiThread(() -> libraryResult("Invalid or unreadable private library backup; current library and draft retained."));
                 return;
             }
             runOnUiThread(() -> {
                 if (!active()) return;
+                if(merge){
+                    int added=merged.size()-current.library.size();
+                    if(added==0){libraryResult("No new snapshots. Current library and draft retained.");return;}
+                    new AlertDialog.Builder(this).setTitle("Merge private library?")
+                        .setMessage("Incoming snapshots: "+candidate.size()+"\nNew copies: "+added+"\nIdentical snapshots skipped: "+(candidate.size()-added)+"\nNo existing snapshots or current draft will be changed.")
+                        .setNegativeButton("Cancel",(d,w)->libraryResult("Merge cancelled. No changes made."))
+                        .setPositiveButton("Merge snapshots",(d,w)->files.execute(()->{
+                            String outcome;
+                            try{library.replace(current,merged);outcome="Private snapshots merged: "+added+". Current draft retained.";}
+                            catch(Exception failed){outcome="Library changed or merge failed. No changes made.";}
+                            final String message=outcome;runOnUiThread(()->libraryResult(message));
+                        })).setOnCancelListener(d->libraryResult("Merge cancelled. No changes made.")).show();
+                    return;
+                }
                 String existing = current.corrupt() ? "The current private library is corrupt."
                     : "The current private library contains " + current.library.size() + " snapshot(s).";
                 new AlertDialog.Builder(this).setTitle("Replace entire private library?")
@@ -1109,7 +1127,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX && request != DESKTOP_LESSON && request != IMPORT_DESKTOP_LESSON && request != STUDENT_PDF && request != TEACHER_PDF && request != MERGE_DESKTOP_LIBRARY && request != EXPORT_DESKTOP_LIBRARY) return;
+        if (request != OPEN && request != SAVE && request != STUDENT && request != TEACHER && request != BACKUP_LIBRARY && request != RESTORE_LIBRARY && request != STUDENT_DOCX && request != TEACHER_DOCX && request != DESKTOP_LESSON && request != IMPORT_DESKTOP_LESSON && request != STUDENT_PDF && request != TEACHER_PDF && request != MERGE_DESKTOP_LIBRARY && request != EXPORT_DESKTOP_LIBRARY && request != MERGE_PRIVATE_LIBRARY) return;
         if (pendingRequest != 0 && request != pendingRequest) return;
         Uri uri = data == null ? null : data.getData();
         byte[] snapshot = pendingSave;
@@ -1122,12 +1140,12 @@ public final class MainActivity extends Activity {
         if (!"content".equals(uri.getScheme())) {
             setBusy(false); report("Unsupported document location; current draft retained."); return;
         }
-        if (activeRequest != request || (request != OPEN && request != IMPORT_DESKTOP_LESSON && request != RESTORE_LIBRARY && request != MERGE_DESKTOP_LIBRARY && snapshot == null)) {
+        if (activeRequest != request || (request != OPEN && request != IMPORT_DESKTOP_LESSON && request != RESTORE_LIBRARY && request != MERGE_DESKTOP_LIBRARY && request != MERGE_PRIVATE_LIBRARY && snapshot == null)) {
             setBusy(false); report("File operation interrupted. Reopen or save again."); return;
         }
         setBusy(true);
-        report(request == OPEN || request == IMPORT_DESKTOP_LESSON || request == RESTORE_LIBRARY || request == MERGE_DESKTOP_LIBRARY ? "Validating selected file…" : "Writing selected file…");
-        if (request == RESTORE_LIBRARY) { readLibraryBackup(uri); return; }
+        report(request == OPEN || request == IMPORT_DESKTOP_LESSON || request == RESTORE_LIBRARY || request == MERGE_DESKTOP_LIBRARY || request == MERGE_PRIVATE_LIBRARY ? "Validating selected file…" : "Writing selected file…");
+        if (request == RESTORE_LIBRARY || request == MERGE_PRIVATE_LIBRARY) { readLibraryBackup(uri,request==MERGE_PRIVATE_LIBRARY); return; }
         if(request==MERGE_DESKTOP_LIBRARY){mergeDesktopLibrary(uri);return;}
         final String currentKind = draft.kind(), currentLanguage=draft.getLanguage();
         files.execute(() -> {

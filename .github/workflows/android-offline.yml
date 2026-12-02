@@ -5,6 +5,7 @@ on:
     paths:
       - 'android/**'
       - 'lib/draft-file.ts'
+      - 'scripts/transfer-library.mjs'
       - 'lib/assessment.ts'
       - 'lib/assessment-generation.ts'
       - 'lib/worksheet.ts'
@@ -61,6 +62,7 @@ jobs:
           node --experimental-strip-types android/tests/desktop-review-interop.mjs "$classes"
           node --experimental-strip-types android/tests/desktop-worksheet-interop.mjs "$classes"
           node --experimental-strip-types android/tests/desktop-toolkit-interop.mjs "$classes"
+          node --experimental-strip-types android/tests/desktop-library-interop.mjs "$classes"
       - name: Compile both debug APKs with pinned Android SDK tools
         shell: bash
         run: bash android/build-debug-apks.sh "$RUNNER_TEMP/teachmate-built-apks"
