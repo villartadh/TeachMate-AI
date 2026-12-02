@@ -3,6 +3,7 @@
         android:usesCleartextTraffic="false" android:label="TeachMate AI Offline"
         android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:enableOnBackInvokedCallback="false">
+        <activity android:name=".ModelManagerActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".DeviceCheckActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MainActivity" android:exported="true"

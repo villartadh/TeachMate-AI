@@ -151,6 +151,7 @@ public final class OfflineSmokeRunner extends Instrumentation {
             exerciseTemplates();
             exerciseSources();
             exerciseDeviceCheck();
+            exerciseModelManager();
             result.putString("stream", "\nTEACHMATE_ANDROID_TESTS_PASS: codec, native launch, navigation, retention, review gate, real SAF draft save/open/cancel/replace, real invalid import refusal, separate student/teacher text export, native library save/browse/open/delete, real library backup/restore/cancel/refusal, worksheet native authoring/review/SAF, mixed v2 and legacy v1 restore, reviewer/rubric native authoring/review/SAF, mixed v3 restore, real six Word exports and Word picker cancellation, native lesson authoring and real desktop transfer, lesson text/Word, mixed v4 restore, seven real PDF exports, PDF cancellation, Android print launch/cancel, section jump, page range regression, preview text and paper selection, real alternate paper PDF saves, six paper/orientation renders, rotation and accessible labels, offline template previews/cancel/apply for five tools, five real private template saves, explicit review and export lock, teacher source extraction for five tools, five actual private source saves, source answer isolation and review, device profile and actual bounded CPU baseline, local GGUF header/digest match/mismatch/refusal, real explicit diagnostic report save and draft review retained\nUnrelated Pixel Launcher ANRs dismissed: " + launcherAnrsDismissed + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
@@ -999,6 +1000,18 @@ public final class OfflineSmokeRunner extends Instrumentation {
         saveDeviceReport("teachmate-device-evidence.json");
         deviceTap("Return to teaching tools");
         waitNode(false,n->label(n,"Draft from teacher source"),"return to previous teaching workspace");
+        checkTitle("Synthetic test quiz");expectLocked(false);
+    }
+    private void exerciseModelManager()throws Exception{
+        stage="model manager research-only and reviewed draft retention";
+        tapApp("Offline model manager");
+        waitNode(false,n->label(n,"Return to teaching tools"),"model manager");
+        deviceTo(n->n.getText()!=null&&n.getText().toString().contains("No stored copy."),"empty pinned model store");
+        deviceTap("Import local model file");selectDownloads();clickLocalFile("synthetic-model-header.gguf");
+        deviceStatus("Operation stopped or failed;");
+        deviceTo(n->n.getText()!=null&&n.getText().toString().contains("No stored copy."),"counterfeit model refused");
+        deviceTap("Return to teaching tools");
+        waitNode(false,n->label(n,"Draft from teacher source"),"return to reviewed teaching workspace");
         checkTitle("Synthetic test quiz");expectLocked(false);
     }
     private void verifyRestart() {
