@@ -1,0 +1,33 @@
+name: Android controlled inference research adapter
+on:
+  push:
+    branches: [dev/android-offline]
+    paths:
+      - 'labs/android-controlled-adapter/**'
+      - '.github/workflows/android-controlled-adapter.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile existing evidence gate and research adapter
+        run: |
+          mkdir -p "$RUNNER_TEMP/adapter-classes"
+          javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d "$RUNNER_TEMP/adapter-classes" \
+            labs/android-proposal-gate/src/org/teachmate/offline/gate/{EvidenceGate,EvidenceRouting}.java \
+            labs/android-controlled-adapter/AdapterGate.java
+      - name: Bounded subprocess, resource, cancellation and actual Java routing contracts
+        run: |
+          cd labs/android-controlled-adapter
+          python3 -m unittest -v test_adapter
+          python3 test_gate.py "$RUNNER_TEMP/adapter-classes"
