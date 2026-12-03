@@ -53,6 +53,16 @@ jobs:
           set -euo pipefail
           java -cp "$RUNNER_TEMP/gate-classes" org.teachmate.offline.gate.EvidenceRoutingContract | tee "$RUNNER_TEMP/gate-evidence/routing.txt"
           grep -Fx 'PASS 96 pre-inference routing assertions' "$RUNNER_TEMP/gate-evidence/routing.txt"
+      - name: Validate the native quiz stdout bridge with fresh synthetic replies
+        shell: bash
+        run: |
+          set -euo pipefail
+          javac --release 17 -encoding UTF-8 -Xlint:all -Werror -cp "$RUNNER_TEMP/gate-classes" -d "$RUNNER_TEMP/gate-classes" \
+            labs/android-proposal-gate/src/org/teachmate/offline/gate/PreInferenceRouter.java \
+            labs/android-proposal-gate/src/org/teachmate/offline/gate/GroundedQuiz.java \
+            labs/android-proposal-gate/src/org/teachmate/offline/gate/NativeQuizBridge.java \
+            labs/android-proposal-gate/tests/org/teachmate/offline/gate/NativeQuizBridgeContract.java
+          java -cp "$RUNNER_TEMP/gate-classes" org.teachmate.offline.gate.NativeQuizBridgeContract | tee "$RUNNER_TEMP/gate-evidence/native-quiz-bridge.txt"
       - name: Preserve synthetic contract evidence
         if: always()
         uses: actions/upload-artifact@v4
