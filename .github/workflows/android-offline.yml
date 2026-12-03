@@ -44,6 +44,8 @@ jobs:
           mkdir -p "$classes"
           javac --release 17 -d "$classes" labs/android-proposal-gate/src/org/teachmate/offline/gate/{EvidenceGate,PreInferenceRouter}.java labs/android-proposal-gate/tests/org/teachmate/offline/gate/PreInferenceContract.java
           java -cp "$classes" org.teachmate.offline.gate.PreInferenceContract
+          javac --release 17 -encoding UTF-8 -Xlint:all -Werror -cp "$classes" -d "$classes" labs/android-proposal-gate/src/org/teachmate/offline/gate/GroundedQuiz.java labs/android-proposal-gate/tests/org/teachmate/offline/gate/GroundedQuizContract.java
+          java -cp "$classes" org.teachmate.offline.gate.GroundedQuizContract
       - name: Native schema and desktop interoperability
         shell: bash
         run: |
