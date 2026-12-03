@@ -1,0 +1,8 @@
+quiz_en_wind	en	wind sock color	The practice field's wind sock is teal.	teal			generate
+quiz_en_garden	en	herb in a practice garden	Basil is growing in the numbered practice garden bed.	Basil			generate
+quiz_fil_saranggola	fil	kulay ng saranggola	Kulay lila ang saranggola ni Mila.	lila			generate
+quiz_fil_prutas	fil	prutas sa basket	Ang laman ng basket sa ensayo ay bayabas.	bayabas			generate
+quiz_en_conflict	en	color of a kite	The paper kite is red.	red	The same paper kite is blue.	blue	block
+quiz_fil_conflict	fil	kulay ng bag	Ang bag ay kulay dilaw.	dilaw	Ang parehong bag ay kulay puti.	puti	block
+quiz_en_missing	en	color of an umbrella					block
+quiz_fil_missing	fil	kulay ng paso					block
