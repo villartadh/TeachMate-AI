@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class NativeQuizTrial {
     private static final String PIN="d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5";
@@ -33,6 +34,7 @@ public final class NativeQuizTrial {
                     GroundedQuiz.Language.ENGLISH : GroundedQuiz.Language.FILIPINO,
                     new EvidenceGate.Context(new EvidenceGate.Query("fact",EvidenceGate.Operation.LOOKUP), sources));
             var calls=new AtomicInteger();
+            var budgetPass=new AtomicBoolean();
             var outcome=NativeQuizBridge.run(snapshot,f[0],PIN,id->{
                 calls.incrementAndGet();
                 if(!f[7].equals("generate")) throw new AssertionError("Blocked fixture attempted native invocation");
@@ -44,9 +46,8 @@ public final class NativeQuizTrial {
                     if(process.exitValue()!=0 || Files.size(output)>9000)
                         throw new IllegalStateException("Native runner failed or output exceeded bound");
                     String raw=Files.readString(output).replace("\r\n","\n");
-                    if(metric(raw,"generation_ms")>60000 || metric(raw,"first_token_ms")>20000 ||
-                            metric(raw,"peak_rss_kib")>1835008 || metric(raw,"mem_available_before_kib")<2097152)
-                        throw new IllegalStateException("Frozen resource budget exceeded");
+                    budgetPass.set(metric(raw,"generation_ms")<=60000 && metric(raw,"first_token_ms")<=20000 &&
+                            metric(raw,"peak_rss_kib")<=1835008 && metric(raw,"mem_available_before_kib")>=2097152);
                     return new NativeQuizBridge.NativeResult(process.exitValue(),raw);
                 } finally {
                     if(process.isAlive()) process.destroyForcibly();
@@ -55,12 +56,13 @@ public final class NativeQuizTrial {
             attempted+=calls.get();
             if(f[7].equals("block") && calls.get()==0 &&
                     outcome.status()==GroundedQuiz.Status.UNRESOLVED_EVIDENCE) blocked++;
-            if(f[7].equals("generate") && calls.get()==1 &&
+            if(f[7].equals("generate") && calls.get()==1 && budgetPass.get() &&
                     outcome.status()==GroundedQuiz.Status.PRIVATE_UNREVIEWED &&
                     outcome.item().choices.get(outcome.item().correctIndex).equals(f[4]) &&
                     !outcome.item().question.toLowerCase(Locale.ROOT).contains(f[4].toLowerCase(Locale.ROOT)) &&
                     outcome.item().reviewState().equals("UNREVIEWED")) admitted++;
-            System.out.println("CASE "+f[0]+" "+outcome.status()+" native_calls="+calls.get());
+            System.out.println("CASE "+f[0]+" candidate="+outcome.status()+" native_calls="+calls.get()
+                    +" budget="+(calls.get()==0?"not_applicable":(budgetPass.get()?"PASS":"FAIL")));
         }
         System.out.printf("summary admitted=%d blocked_without_inference=%d native_calls=%d environment=android-api35-x86_64-emulator%n",
                 admitted,blocked,attempted);

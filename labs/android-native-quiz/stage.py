@@ -32,7 +32,7 @@ def stage(output):
     source = header.read_text()
     assert source.count("context=512, max_tokens=48, threads=2, deadline_seconds=180") == 1
     source = source.replace("context=512, max_tokens=48, threads=2, deadline_seconds=180",
-                            "context=768, max_tokens=180, threads=2, deadline_seconds=180")
+                            "context=512, max_tokens=112, threads=2, deadline_seconds=180")
     source = source.replace('#include "quality_cases.hpp"\n', "")
     begin=source.index("inline const char* prompt(")
     end=source.index("inline bool stable(", begin)
@@ -41,14 +41,12 @@ def stage(output):
         if route != "generate":
             continue  # Blocked cases are deliberately absent from the native binary.
         language = "English" if lang == "en" else "Filipino"
-        prompt = ("<|im_start|>user\nCreate one answerable multiple-choice item in "+language+
-                  " about the subject below, using only Source A. Keep the question in "+language+
-                  " and do not include the answer in the question. End the question with a question mark. "
-                  "Use three different plausible incorrect options in the same category. Copy the correct "
-                  "answer exactly as in the source, including capitalization. Return one JSON object "
-                  "only, keys in order: answer, source_id, question, choices. source_id is A. "
-                  "The choices array must have four strings, including the correct answer once. "
-                  "No markdown or extra keys.\nSubject: "+topic+"\nSource A: "+a+
+        prompt = ("<|im_start|>user\nWrite one "+language+" multiple-choice question using only A. "
+                  "Answer and options must be single words from the same category. Copy only the answer "
+                  "word, never the whole sentence; match A's spelling and case. Do not reveal the answer "
+                  "in the question. Make three distinct wrong options. Output raw JSON in this shape:\n"
+                  '{"answer":"seven","source_id":"A","question":"How many?","choices":["six","seven","eight","nine"]}'
+                  "\nTopic: "+topic+"\nA: "+a+
                   "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n")
         prompts.append("    if(id=="+json.dumps(case)+") return "+json.dumps(prompt,ensure_ascii=False)+";")
     prompts.extend(['    throw std::runtime_error("Unknown synthetic quiz case");','}'])

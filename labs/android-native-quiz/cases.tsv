@@ -1,8 +1,8 @@
-quiz_en_wind	en	wind sock color	The practice field's wind sock is teal.	teal			generate
-quiz_en_garden	en	herb in a practice garden	Basil is growing in the numbered practice garden bed.	Basil			generate
-quiz_fil_saranggola	fil	kulay ng saranggola	Kulay lila ang saranggola ni Mila.	lila			generate
-quiz_fil_prutas	fil	prutas sa basket	Ang laman ng basket sa ensayo ay bayabas.	bayabas			generate
-quiz_en_conflict	en	color of a kite	The paper kite is red.	red	The same paper kite is blue.	blue	block
-quiz_fil_conflict	fil	kulay ng bag	Ang bag ay kulay dilaw.	dilaw	Ang parehong bag ay kulay puti.	puti	block
-quiz_en_missing	en	color of an umbrella					block
-quiz_fil_missing	fil	kulay ng paso					block
+quiz_en_ribbon	en	ribbon color	The ribbon on the practice gate is orange.	orange			generate
+quiz_en_stamp	en	stamp shape	The stamp in the sample sheet is a triangle.	triangle			generate
+quiz_fil_bandila	fil	kulay ng bandila	Kulay berde ang bandila ng pangkat.	berde			generate
+quiz_fil_bintana	fil	hugis ng bintana	Ang bintana ng kubo ay bilog.	bilog			generate
+quiz_en_poster	en	color of a poster	The sample poster is white.	white	The same poster is gray.	gray	block
+quiz_fil_payong	fil	kulay ng payong	Ang payong ay kulay asul.	asul	Ang parehong payong ay kulay itim.	itim	block
+quiz_en_folder	en	color of a folder					block
+quiz_fil_plato	fil	hugis ng plato					block
